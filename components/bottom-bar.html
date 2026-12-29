@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bottom bar, Syro</title>
+<meta name="description" content="How the bottom bar in Cyclo works: its measurements, motion, rules and accessibility.">
+<meta name="theme-color" content="#010101">
+<script>(d=>{d.add("js");if(matchMedia("(min-width:960px) and (hover:hover) and (pointer:fine)").matches)d.add("desk");if(d.contains("desk")&&innerWidth>=1180)d.add("split")})(document.documentElement.classList)</script>
+<link rel="stylesheet" href="../assets/syro.css?v=19">
+</head>
+<body data-root="../">
+<a class="skip" href="#overview">Skip to content</a>
+<main class="shell">
+<div class="text">
+<header>
+<p class="kicker">Syro components</p>
+<h1>Bottom bar</h1>
+<p class="lede">Settings, the two main pages and a new routine, in one row at the bottom of Cyclo.</p>
+</header>
+
+<div class="panels">
+<section class="panel" id="overview" data-name="Overview" aria-label="Overview" tabindex="-1">
+<div class="live" data-demo="bar"></div>
+<p>Drag the page, swipe sideways for Saved or tap the gear. You can catch any of it halfway.</p>
+<p class="sub">The + only gives way under your finger here; in Cyclo it opens a menu. Search, Edit, Remove, the card menus and the rows in Settings don’t lead anywhere. The month in the charts is made up.</p>
+
+<h2>The top of the screen is far from your thumb</h2>
+<p>Screens keep getting bigger, so the main buttons sit low. I took that idea from Samsung’s One UI.</p>
+
+<h2>Settings rises from the bottom too</h2>
+<p>The gear slides to the middle and turns into the X that closes Settings. You can also pull the page back down from its top.</p>
+<button class="try" data-play="settings">Open Settings</button>
+
+<div class="hero">
+<h2>Clear View</h2>
+<p class="quote">I lose focus easily when a screen keeps asking for my attention. So the buttons leave while your finger is moving the page, and come back when you lift it.</p>
+<p class="sub">Only the opacity changes, so nothing in the page shifts to fill the gap. The row comes back even if the page is still gliding.</p>
+<button class="try" data-play="drag">Drag the page</button>
+</div>
+
+<h2>What it costs</h2>
+<ul class="points">
+<li><i data-icons="SettingsLarge"></i><h3>No taps mid‑drag</h3><p class="sub">You have to lift your finger first.</p></li>
+<li><i data-icons="Bookmark"></i><h3>Icons have no names</h3><p class="sub">You have to learn that the bookmark means saved routines.</p></li>
+<li><i data-icons="Home Bookmark"></i><h3>The row is full</h3><p class="sub">A third tab needs 87 units, and all 345 are taken.</p></li>
+</ul>
+
+<h2>Leave it out of anything with steps</h2>
+<p>The Introduction and the routine editor have their own buttons for going back and forward. Clear View is off there too.</p>
+<a class="next" href="#specs"><span><span class="sub">Next</span><span>Specs</span></span></a>
+</section>
+
+<section class="panel" id="specs" data-name="Specs" aria-label="Specs" tabindex="-1">
+<h2>Size</h2>
+<figure class="fig" data-figure="size">
+<svg class="dims" viewBox="0 0 345 39" role="img" aria-label="From left to right: a 72 button, a gap of 12, a 177 pill, a gap of 12 and a 72 button. 345 in total."><path d="M1 4v8M1 8h70M71 4v8M85 4v8M85 8h175M260 4v8M274 4v8M274 8h70M344 4v8"/><text x="36" y="33">72</text><text x="78.5" y="33">12</text><text x="172.5" y="33">177</text><text x="266.5" y="33">12</text><text x="309" y="33">72</text></svg>
+</figure>
+<p class="note">Units are dp in Cyclo and CSS pixels here.</p>
+<p>Below a width of 393, the whole row shrinks together: its scale is the screen width minus 48, divided by 345. It stops shrinking at half size.</p>
+<dl class="facts">
+<div><dt>Row</dt><dd>345 wide, 72 high</dd></div>
+<div><dt>Side margins</dt><dd>24</dd></div>
+<div><dt>Below the row</dt><dd>48, or the system’s own navigation area if that is taller</dd></div>
+<div><dt>Space kept at the end of a page</dt><dd>144: the 48 below, the row, and 24 above it</dd></div>
+<div><dt>Icons</dt><dd>24</dd></div>
+<div><dt>Selected tab</dt><dd>72 by 54, set 9 in from the edge of the pill</dd></div>
+<div><dt>Distance between tabs</dt><dd>87, measured from centre to centre</dd></div>
+<div><dt>Pill corners</dt><dd>39. The pill is 72 high, so its ends are half circles and corner smoothing has no straight edge to work with</dd></div>
+</dl>
+
+<h2>Materials</h2>
+<p>The gear and the pill are Smoked Glass. The + is solid Accent.</p>
+<dl class="facts">
+<div><dt>Smoked Glass blur</dt><dd>39</dd></div>
+<div><dt>Smoked Glass tint</dt><dd>#101011, blended by luminosity</dd></div>
+<div><dt>Rim</dt><dd>#A3A2A7 at 9%, 2 from the top and bottom edges</dd></div>
+<div><dt>Shadow, on all three pieces</dt><dd>Black at 24%, 4 down, blur 39</dd></div>
+<div><dt>Light under the finger</dt><dd>#FCFCFE at 9%, fading out over a radius of 120</dd></div>
+<div><dt>Accent</dt><dd>#4A3C99</dd></div>
+<div><dt>Selected tab</dt><dd>#A3A2A7 at 39%, then 39% again</dd></div>
+<div><dt>With Advanced textures off</dt><dd>No blur, and the tint is painted flat</dd></div>
+</dl>
+
+<h2>From row to X</h2>
+<figure class="fig" data-figure="morph">
+<label for="rise">Drag to open Settings by hand</label>
+<input id="rise" type="range" min="0" max="100" value="0" step="1">
+<div class="ends" aria-hidden="true"><span>Feed</span><span>Settings</span></div>
+</figure>
+<p class="note">Rise moves the pages; the row stays put and changes shape.</p>
+<p>The gear and the X are one outline drawn around the same centre, so each point only moves in or out. The pill gets squeezed between the two buttons until it’s gone, and the + slips behind the X.</p>
+<p class="sub">Opening the editor works differently in Cyclo: the + turns into the arrow that moves you forward, and the gear stops beside it.</p>
+
+<h2>Motion</h2>
+<p>Each spring is written as response in seconds, then damping. At a damping of 1 it stops without going past its target.</p>
+<dl class="facts">
+<div><dt>Row out, when a drag starts</dt><dd>ContentOut, 0.4 and 1</dd></div>
+<div><dt>Row back, when the finger lifts</dt><dd>VeilOut, 0.5 and 1. Coming back is calmer than leaving</dd></div>
+<div><dt>Between Feed and Saved</dt><dd>Page, 0.36 and 0.94</dd></div>
+<div><dt>Selected tab, halfway across</dt><dd>22% wider and 8% flatter, like a drop being pulled</dd></div>
+<div><dt>Settings opening and closing</dt><dd>Sheet, 0.376 and 1</dd></div>
+<div><dt>Gel, pressing</dt><dd>0.2 across and 0.24 down, both with a damping of 1</dd></div>
+<div><dt>Gel, letting go</dt><dd>0.34 and 0.58 across, 0.4 and 0.54 down, so it wobbles once</dd></div>
+<div><dt>Gear, while pressed</dt><dd>Turns 22 degrees towards the X</dd></div>
+<div><dt>+, with its menu open</dt><dd>Turns 45 degrees into an X, and its arms grow from 6.16 to 7.92</dd></div>
+</dl>
+<a class="next" href="#guidelines"><span><span class="sub">Next</span><span>Guidelines</span></span></a>
+</section>
+
+<section class="panel" id="guidelines" data-name="Guidelines" aria-label="Guidelines" tabindex="-1">
+<h2>Swiping moves, tapping commits</h2>
+<p>Saved opens with a swipe or a tap. The + only answers to a tap, because making a routine is a decision and should feel different from moving around.</p>
+
+<h2>Keep Saved to the right</h2>
+<p>Saved sits to the right of the Feed, so it comes in from the right and goes back there. The selected tab makes the same trip inside the pill.</p>
+<p class="sub">Leave a book to the right of your chair and that’s the side you reach towards later. Pages in Cyclo keep their places too, so you can find them from memory.</p>
+<button class="try" data-play="page">Swipe the page</button>
+
+<h2>Let a button become the next one</h2>
+<p>The gear turns into the X on its way to the middle of the row. The + turns into an X where it stands, so your thumb is already on the way out.</p>
+<p class="sub">Don’t morph two buttons that have nothing to do with each other. The change of shape tells people that one undoes the other, or leads to it.</p>
+
+<h2>Leave a card’s buttons on the card</h2>
+<p>The … stays in the corner of its routine, even when the card is high on the screen. Down in the row, you couldn’t tell which routine it acts on.</p>
+
+<h2>Bring the row back when the finger lifts</h2>
+<p>A long flick can glide for a while. If the row waited for the page to stop, you could be reaching for a button that isn’t there yet.</p>
+
+<h2>Keep Accent for the +</h2>
+<p>It’s the only purple piece in the row, and the only one that makes something new. The gear and the tabs take you to things that already exist.</p>
+<a class="next" href="#accessibility"><span><span class="sub">Next</span><span>Accessibility</span></span></a>
+</section>
+
+<section class="panel" id="accessibility" data-name="Accessibility" aria-label="Accessibility" tabindex="-1">
+<h2>Names</h2>
+<p>The icons carry no text, so a screen reader needs these:</p>
+<dl class="facts">
+<div><dt>Gear</dt><dd>“Settings”, a button</dd></div>
+<div><dt>Home</dt><dd>“Feed”, a tab, with its selected state</dd></div>
+<div><dt>Bookmark</dt><dd>“Saved routines”, a tab, with its selected state</dd></div>
+<div><dt>+</dt><dd>“Add routine”, a button</dd></div>
+</dl>
+
+<h2>Size on narrow screens</h2>
+<p>Syro aims for touch areas of at least 48. The round buttons keep that on any screen wider than 278. The tabs are drawn 54 high, and below a width of 355 they go under it.</p>
+<dl class="facts">
+<div><dt>393 wide or more</dt><dd>Buttons 72, tabs 72 by 54</dd></div>
+<div><dt>360 wide</dt><dd>Buttons 65, tabs 65 by 49</dd></div>
+<div><dt>320 wide</dt><dd>Buttons 57, tabs 57 by 43</dd></div>
+</dl>
+
+<h2>Contrast</h2>
+<p>These ratios are for the flat colours. Glass over a bright card will vary.</p>
+<dl class="facts">
+<div><dt>Selected icon on the glass tint</dt><dd>18.6 to 1</dd></div>
+<div><dt>Other icon on the glass tint</dt><dd>7.5 to 1</dd></div>
+<div><dt>+ on Accent</dt><dd>8.6 to 1</dd></div>
+<div><dt>Accent on the background</dt><dd>2.4 to 1</dd></div>
+</dl>
+<p>The last one is low, so people find the button by its white +. Never put an Accent shape in the row without a white icon.</p>
+
+<h2>Reduce motion</h2>
+<p>The pages fade into each other and nothing travels. The selected tab fades out in one place and in at the other.</p>
+<p class="sub">Buttons light up when pressed and keep their shape. Clear View stays the same, because it was already a fade.</p>
+
+<h2>Without a finger</h2>
+<p>Clear View starts with a drag, so the row stays put for anyone moving around with a screen reader or a keyboard.</p>
+<p class="sub">On this page, the demo also takes Tab, the arrow keys, Enter and Escape.</p>
+</section>
+</div>
+<footer>
+<p>Designed by Gabriel Martinho (<a href="https://github.com/gaebriu">@gaebriu</a>)</p>
+<p>Syro documents Cyclo 3.4.4. Cyclo is proprietary software, all rights reserved. Google Sans is used under <a href="../assets/fonts/GoogleSans-OFL.txt">its own licence</a>.</p>
+</footer>
+</div>
+</main>
+<script src="../assets/data.js?v=19"></script>
+<script src="../assets/syro.js?v=19"></script>
+<script src="../assets/bottom-bar.js?v=19"></script>
+<script src="../assets/site.js?v=19"></script>
+</body>
+</html>

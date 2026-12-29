@@ -1,0 +1,305 @@
+@font-face{font-family:"Google Sans";src:url(fonts/google_sans_medium.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:"Google Sans";src:url(fonts/google_sans_bold.ttf);font-weight:700;font-display:swap}
+:root{--Background:#010101;--Accent:#4a3c99;--TextPrimary:#fcfcfe;--TextSecondary:#a3a2a7;--GlassFill:#101011;--MoodViolet:#c4a8ff;--MoodBlue:#8fa6ff;--MoodOkay:#7fb4fb;--MoodSky:#6fc2f7;--MoodMint:#5ed6d0;--line:rgba(163,162,167,.15);--safe:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html{color-scheme:dark;background:var(--Background);-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
+html.locked{overflow:hidden}
+body{margin:0;background:var(--Background);color:var(--TextPrimary);font:500 1rem/1.55 "Google Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}
+button,a{-webkit-tap-highlight-color:transparent}
+a{color:inherit;text-underline-offset:.2em;text-decoration-color:var(--TextSecondary)}
+i{font-style:normal}
+[hidden]{display:none!important}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--TextPrimary);outline-offset:3px}
+.ico{display:block;flex:none;overflow:visible}
+.sub{color:var(--TextSecondary)}
+.skip{position:fixed;left:24px;top:-99px;z-index:30;padding:12px 15px;background:var(--Accent)}
+.skip:focus{top:24px}
+
+/* Reading */
+main{padding:63px 24px calc(168px + var(--safe))}
+.text{max-width:720px;margin:0 auto}
+.side,.beside,.tabs-slot{display:none}
+.kicker{color:var(--TextSecondary)}
+h1,.t39{font-size:2.4375rem;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+h1{margin:6px 0 15px}
+h2{font-size:1.75rem;line-height:1.2;font-weight:700;letter-spacing:-.005em;margin:87px 0 12px;text-wrap:balance}
+.panel>h2:first-child{margin-top:39px}
+h3{font-size:1rem;font-weight:700;margin:39px 0 6px}
+p+p{margin-top:12px}
+.facts+p{margin-top:15px}
+.lede{font-size:1.1875rem;line-height:1.45;text-wrap:pretty}
+.panel p{text-wrap:pretty;max-width:62ch}
+/* One thing per section: what it is in white, the rest in grey. Only the quote is bigger than a heading, so its own
+   heading steps back to a label, like the ones over the cards in Cyclo. */
+.panel>p{font-size:1.0625rem}
+.panel p.sub{font-size:1rem}
+.panel>.note{font-size:.9375rem}
+.hero{margin:111px 0}
+.hero>h2{margin:0 0 12px;font-size:1rem;font-weight:500;letter-spacing:0;color:var(--TextSecondary)}
+.quote{font-size:1.875rem;line-height:1.22;font-weight:700;letter-spacing:-.01em}
+.panel .quote{max-width:none}
+.hero>.sub{margin-top:24px}
+.try{display:none;margin-top:15px;border-radius:15px}
+.js #overview .try,.split .try{display:inline-block}
+.try>span{display:flex;align-items:center;gap:6px;min-height:48px;padding:0 18px;font-size:1rem;font-weight:700}
+/* Whatever is left on the last line gets filled. */
+.points{list-style:none;display:flex;flex-wrap:wrap;gap:15px;margin-top:24px}
+.points>li{flex:1 1 190px;padding:15px;border-radius:15px;background:var(--GlassFill);clip-path:var(--sq,none)}
+.points>li>i{display:flex;align-items:flex-end;gap:9px;height:21px}
+.points h3{margin:24px 0 6px;line-height:1.3;text-wrap:balance}
+.points p.sub{font-size:.9375rem;line-height:1.45}
+.panels{--bleed:24px;position:relative;margin-inline:calc(-1*var(--bleed));padding-inline:var(--bleed)}
+@media(min-width:816px){.panels{--bleed:48px}}
+/* While two pages share the space, they dissolve at its sides */
+.panels.moving{-webkit-mask:linear-gradient(90deg,transparent,#000 var(--bleed),#000 calc(100% - var(--bleed)),transparent);mask:linear-gradient(90deg,transparent,#000 var(--bleed),#000 calc(100% - var(--bleed)),transparent)}
+/* Each page keeps its first margin inside, so it measures the same while it moves and once it settles. */
+.panel{display:flow-root;outline-offset:12px}
+.js .panel:not(.flow){position:absolute;left:var(--bleed);right:var(--bleed)}
+.js main{overflow-x:clip}
+.panels{touch-action:pan-y pinch-zoom;}
+.note{color:var(--TextSecondary);font-size:.9375rem;line-height:1.5;margin-top:15px}
+.next{display:block;margin-top:63px;text-decoration:none}
+.next>span{display:flex;gap:15px;justify-content:space-between;padding:15px;min-height:54px}
+footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.9375rem}
+.facts{margin-top:15px}
+.facts>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:3px 24px;padding:12px 0;border-top:2px solid var(--line)}
+.facts dt{color:var(--TextSecondary)}
+.facts dd{font-variant-numeric:tabular-nums;text-wrap:pretty}
+@media(max-width:480px){.facts>div{grid-template-columns:1fr}}
+
+/* Surfaces: blur, #101011 in luminosity, veil, rim, the light under the finger */
+.sf{position:relative;isolation:isolate}
+/* --sq is the outline with smooth corners. Every shape draws its own, so none may inherit it. */
+.sf,.skin{--sq:none}
+.sf>.l{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:var(--a,1);clip-path:var(--sq,none)}
+.sf>.sh39,.sf>.sh24{clip-path:none;box-shadow:0 4px 39px rgba(0,0,0,.24)}
+.sf>.sh24{box-shadow:0 4px 24px rgba(0,0,0,.24)}
+.sf>.bd{-webkit-backdrop-filter:blur(11.8px) brightness(.28);backdrop-filter:blur(11.8px) brightness(.28)}
+.sf>.bd.still{-webkit-backdrop-filter:none;backdrop-filter:none}
+.sf>.fill{background:var(--GlassFill)}
+.sf>.bd:not(.still)~.fill{background:rgba(16,16,17,.6)}
+.lum .sf>.bd{backdrop-filter:blur(11.8px) url(#smoked)}
+.lum .sf>.bd.still{backdrop-filter:url(#smoked)}
+.lum .sf>.bd~.fill{display:none}
+.sf>.veil{background:rgba(16,16,17,.39)}
+.sf>.rim{box-shadow:inset 0 2px 2px rgba(163,162,167,.09),inset 0 -2px 2px rgba(163,162,167,.09)}
+/* The light sits on the glass and under what is written on it, and is gone by the time it reaches its radius. */
+.sf>.light{overflow:hidden}
+.light>i{position:absolute;opacity:0;background:radial-gradient(circle closest-side,rgba(252,252,254,.09),rgba(252,252,254,.0315) 45%,rgba(252,252,254,0))}
+/* Without Advanced textures the tint is flat. It fades in over the glass until it covers it. The glass stays underneath:
+   switching it off redraws the icons half a pixel away. */
+.sf>.plain{display:none;background:var(--GlassFill);opacity:calc(var(--a,1)*(1 - var(--tex,1)))}
+.flat .sf>.plain{display:block}
+/* A page dims through --a, piece by piece */
+.page-in>p,.page-in>.sf>:not(.l),.page-in>.nav-hit>.sf>:not(.l){opacity:var(--a,1)}
+.lit{position:absolute;inset:0;border-radius:inherit;clip-path:var(--sq,none);background:var(--TextPrimary);opacity:0;pointer-events:none}
+.lit.spot{background:radial-gradient(circle farthest-side,var(--TextPrimary),rgba(252,252,254,0))}
+
+/* The row */
+.row{position:absolute;left:50%;bottom:48px;width:0;height:72px;z-index:6;font-size:15px}
+.row>*{position:absolute;left:0;bottom:0;transform-origin:50% 100%}
+.hit{width:72px;height:72px;border-radius:50%}
+.round{display:grid;place-items:center;width:72px;height:72px;border-radius:50%}
+.round.acc>.fill{background:var(--Accent)}
+.round>.ic{opacity:var(--a,1);display:block}
+.pill{width:177px;height:72px;border-radius:39px}
+.pill>.dot{position:absolute;left:0;top:9px;width:72px;height:54px;border-radius:39px;background:var(--TextSecondary);opacity:.1521;pointer-events:none}
+.pill>.tab{position:absolute;left:0;top:9px;width:72px;height:54px;border-radius:39px}
+.tab-skin{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:39px}
+.tab-skin>.ico{grid-area:1/1}
+.menu{position:absolute;padding:12px 0;border-radius:24px;transform-origin:100% calc(100% + 15px);z-index:8;font-size:15px}
+.menu>button{display:block;width:100%;opacity:var(--a,1)}
+.opt{position:relative;display:flex;align-items:center;gap:6px;min-height:43px;padding:6px 24px;white-space:nowrap}
+.scrim{display:none;position:fixed;inset:0;z-index:19}
+
+/* Falloff: content dissolves before it reaches the edge */
+.edge{position:absolute;left:0;right:0;pointer-events:none;z-index:4}
+.edge.fixed{position:fixed}
+.edge.top{top:0;height:63px;--to:top}
+.edge.bottom{bottom:0;height:120px;--to:bottom}
+.edge>i{position:absolute;inset:0}
+.edge::after{content:"";position:absolute;inset:0;background:linear-gradient(to var(--to),rgba(1,1,1,0),#010101)}
+/* Five layers of blur add up, so each one has to go sooner for the whole to fade evenly. */
+.edge>i{opacity:calc(var(--tex,1)*var(--tex,1)*var(--tex,1))}
+.edge::after{opacity:var(--tex,1)}
+.flat .edge::before{content:"";position:absolute;inset:0;opacity:calc(1 - var(--tex,1));background:linear-gradient(to var(--to),rgba(1,1,1,0),rgba(1,1,1,.32) 28%,rgba(1,1,1,.68) 50%,#010101 85%)}
+
+/* The demo */
+.live{margin:39px -24px 0}
+.stage{position:relative;height:clamp(440px,78svh,720px);overflow:hidden;overflow:clip;background:var(--Background);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-size:15px;line-height:1.252;border-block:2px solid var(--line)}
+.stage:active{cursor:grabbing}
+.stage button,.stage .meter{cursor:pointer}
+.world,.page{position:absolute;inset:0}
+.page{overflow:hidden;overflow:clip}
+.page:focus-visible{outline-offset:-4px}
+.settings{background:var(--Background);z-index:1}
+/* On a layer of its own, scrolling moves the cards instead of drawing them again. */
+.page-in{padding:63px 24px 144px;max-width:393px;margin:0 auto;will-change:transform}
+.stage p{max-width:none}
+.t24{font-size:24px;font-weight:700;line-height:1.252}
+.stage p+p.sub{margin-top:15px}
+.stage .label{margin:24px 0 15px!important}
+.settings .t24{margin-bottom:24px}
+.settings .nav-hit+.nav-hit{margin-top:15px}
+.ts{text-shadow:0 0 15px rgba(0,0,0,.24)}
+.grow{flex:1;min-width:0}
+/* Two ellipses, blurred by 133.5 and 82.5. As a picture they are blurred once; a CSS blur is worked out again on every frame. */
+.skylight{position:absolute;left:50%;top:0;width:432px;height:267px;margin-left:-216px;opacity:.63;pointer-events:none;transform-origin:50% 0;will-change:transform,opacity}
+.skylight::before{content:"";position:absolute;inset:-401px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1234' height='1069'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%23251144' stop-opacity='.39'/%3E%3Cstop offset='0.5' stop-color='rgb(37,17,68)' stop-opacity='0.63'/%3E%3Cstop offset='0.625' stop-color='rgb(85,41,93)' stop-opacity='0.7225'/%3E%3Cstop offset='0.75' stop-color='rgb(122,60,112)' stop-opacity='0.815'/%3E%3Cstop offset='0.875' stop-color='rgb(151,75,127)' stop-opacity='0.9075'/%3E%3Cstop offset='1' stop-color='rgb(175,87,139)' stop-opacity='1'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-opacity='.39'/%3E%3Cstop offset='1'/%3E%3C/linearGradient%3E%3Cfilter id='c' filterUnits='userSpaceOnUse' x='0' y='0' width='1234' height='1069' color-interpolation-filters='sRGB'%3E%3CfeGaussianBlur stdDeviation='133.5'/%3E%3C/filter%3E%3Cfilter id='d' filterUnits='userSpaceOnUse' x='0' y='0' width='1234' height='1069' color-interpolation-filters='sRGB'%3E%3CfeGaussianBlur stdDeviation='82.5'/%3E%3C/filter%3E%3C/defs%3E%3Cellipse cx='617' cy='534.5' rx='216' ry='133.5' fill='url(%23a)' filter='url(%23c)'/%3E%3Cellipse cx='617' cy='483.5' rx='133' ry='82.5' fill='url(%23b)' filter='url(%23d)'/%3E%3C/svg%3E")}
+.card{width:100%;padding:15px;border-radius:15px}
+.card.wake::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-2;opacity:calc(.24*var(--a,1));box-shadow:0 4px 24px var(--sky-base)}
+.card.wake::after{content:"";opacity:var(--a,1);position:absolute;inset:0;border-radius:inherit;clip-path:var(--sq,none);pointer-events:none;box-shadow:inset 0 2px 2px color-mix(in srgb,var(--sky-top) 9%,transparent),inset 0 -2px 2px color-mix(in srgb,var(--sky-base) 9%,transparent)}
+.card svg[viewBox^="0 0 315"]{display:block;overflow:visible}
+.info{display:flex;align-items:center;gap:6px;min-height:18px}
+.info+.info{margin-top:15px}
+.sep{height:2px;border-radius:2px;background:var(--line);margin:14px 0}
+.more{position:relative;width:15px;height:15px}
+.hours{display:flex;flex-wrap:wrap;justify-content:center;gap:15px 24px}
+.hours+.hours{margin-top:15px}
+.hour{display:flex;flex-direction:column;align-items:center;gap:6px}
+.meter-row{display:flex;align-items:center;min-height:33px}
+.meter-row>.face{margin-left:6px}
+.amount{display:flex;margin:0 15px;white-space:pre}
+.hit33,.hit39{position:relative;flex:none;border-radius:9px}
+.hit39{border-radius:50%}
+.hit33::after,.hit39::after{content:"";position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px}
+.step{position:relative;display:grid;place-items:center;width:33px;height:33px;border-radius:9px;clip-path:var(--sq,none);background:var(--line)}
+.c39{position:relative;display:grid;place-items:center;width:39px;height:39px;border-radius:50%;background:rgba(163,162,167,.24)}
+.c39>.on{position:absolute;inset:0;border-radius:50%;background:var(--Accent)}
+.c39>.ico{position:relative}
+.num{display:flex;font-variant-numeric:tabular-nums}
+.num>i{display:grid;justify-content:end}
+.num>i>span,.roll>span{grid-area:1/1}
+.roll{display:grid;justify-items:center;justify-content:center;white-space:nowrap}
+.stack{display:grid;gap:15px}
+.factor{position:relative;display:flex;align-items:center;min-height:49px;padding:6px 15px;border-radius:15px;clip-path:var(--sq,none);background:var(--line)}
+.factor>.ring{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 6px 9px rgba(0,0,0,.15)}
+.factor>.ring::after{content:"";position:absolute;inset:0;padding:2px;border-radius:inherit;background:linear-gradient(var(--line),transparent 25% 75%,var(--line));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.weigh{display:grid;flex:1;justify-items:start}
+.weigh>*{grid-area:1/1;white-space:nowrap}
+.m-wrap{position:relative;padding-top:30px}
+.m-face{position:absolute;left:0;top:0;width:15px;height:15px}
+.meter{position:relative;height:24px;border-radius:24px;background:linear-gradient(90deg,var(--MoodMint),var(--MoodSky),var(--MoodOkay),var(--MoodBlue),var(--MoodViolet))}
+.meter::after{content:"";position:absolute;inset:-12px 0}
+.meter>.pt{position:absolute;top:7.5px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:rgba(252,252,254,.15)}
+.meter>.ball{position:absolute;top:12px;left:0;border-radius:50%;background:var(--TextPrimary)}
+.routine{min-height:186px}
+.routine .info{min-height:19px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.offday{color:rgba(252,252,254,.24)}
+/* A routine that is off dims, except for its name and its buttons. */
+.routine .off{position:absolute;inset:0;border-radius:15px;clip-path:var(--sq,none);background:rgba(16,16,17,.63);pointer-events:none;z-index:1;opacity:0}
+.routine .name{position:relative;z-index:2}
+.actions{position:relative;z-index:2;display:flex;justify-content:flex-end;gap:15px;margin-top:15px}
+.nav-hit{display:block;width:100%;border-radius:15px;text-decoration:none}
+.nav{display:flex;align-items:center;gap:15px;min-height:54px;padding:12px 15px;border-radius:15px}
+.disc{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;flex:none}
+.switches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:9px 15px;padding:15px 24px 0;font-size:.9375rem;line-height:1.252}
+.toggle{min-height:49px}
+.switch{position:relative;flex:none;width:38px;height:23px;border-radius:15px;background:color-mix(in oklab,var(--Accent) var(--on,0%),var(--line))}
+.knob{position:absolute;left:4px;top:4px;width:15px;height:15px;border-radius:15px;background:var(--TextPrimary)}
+.live+p{margin-top:24px}
+.fig{margin:24px -24px 0;padding:24px 0;background:var(--GlassFill)}
+.fig-row{position:relative}
+.fig-row .row{bottom:0}
+.dims{display:block;width:calc(345px*var(--k,1));max-width:calc(100% - 48px);margin:12px auto 0;overflow:visible}
+.dims path{stroke:var(--TextSecondary);stroke-width:1.5;fill:none;stroke-linecap:round}
+.dims text{fill:var(--TextPrimary);font-size:15px;text-anchor:middle}
+.fig label{display:block;width:calc(100% - 48px);max-width:345px;margin:0 auto;padding-top:24px;color:var(--TextSecondary);font-size:.9375rem}
+.fig input{display:block;width:calc(100% - 48px);max-width:345px;height:48px;margin:0 auto;-webkit-appearance:none;appearance:none;background:none;border-radius:9px;cursor:pointer;touch-action:pan-y}
+/* The browser's own slider turns the rest of the track white next to a purple this dark. Colours as in Cyclo's switches. */
+.fig input::-webkit-slider-runnable-track{height:9px;border-radius:9px;background:linear-gradient(var(--Accent),var(--Accent)) 0/calc(8px + (100% - 16px)*var(--v,0)) 100% no-repeat var(--line)}
+.fig input::-moz-range-track{height:9px;border-radius:9px;background:linear-gradient(var(--Accent),var(--Accent)) 0/calc(8px + (100% - 16px)*var(--v,0)) 100% no-repeat var(--line)}
+.fig input::-webkit-slider-thumb{-webkit-appearance:none;margin-top:-3.5px;width:16px;height:16px;border:0;border-radius:50%;background:var(--TextPrimary)}
+.fig input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--TextPrimary)}
+.ends{display:flex;justify-content:space-between;max-width:345px;width:calc(100% - 48px);margin:0 auto;color:var(--TextSecondary);font-size:.9375rem}
+@media(min-width:768px){.live{margin-inline:0}/* No frame: the app sits on the page, and its sides dissolve inside its own margins. */.stage{border:0;-webkit-mask:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}.switches{padding-inline:0}.fig{margin-inline:0;border-radius:24px;clip-path:var(--sq,none)}}
+
+/* The site's own row and contents */
+.site-row{position:fixed;bottom:calc(24px + var(--safe));z-index:20;font-size:1rem}
+.site-row.away>*{pointer-events:none}
+.site-pill{overflow:visible}
+.pick{position:absolute;inset:0;border-radius:39px}
+.now{position:absolute;inset:0;border-radius:39px;display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+/* No room for the arrow beside the longest name */
+@media(max-width:299px){.now{padding:0 15px}.now>.ico{display:none}}
+.names{display:grid;overflow:visible}
+.names>span{grid-area:1/1;white-space:nowrap}
+.strip{position:absolute;left:0;top:0;display:none;padding:9px;height:72px;width:max-content}
+.wide .strip{display:flex}.wide .pick{display:none}
+.strip .dot{position:absolute;left:0;top:9px;height:54px;border-radius:39px;background:var(--TextSecondary);opacity:.1521}
+.tab-text{height:54px;border-radius:39px}
+.tab-text .tab-skin{padding:0 21px;color:color-mix(in srgb,var(--TextPrimary) calc(var(--on,0)*100%),var(--TextSecondary))}
+.edge.fixed{z-index:12}
+.site-menu{position:fixed;bottom:calc(111px + var(--safe));z-index:21;transform-origin:50% calc(100% + 15px);font-size:1rem}
+.site-menu .opt{min-height:48px}
+.site-menu .ico{visibility:hidden}
+.site-menu [aria-current] .ico{visibility:visible}
+.contents{position:fixed;inset:0;z-index:10;overflow-y:auto;background:var(--Background);overscroll-behavior:contain;scrollbar-width:none}
+.contents-in{max-width:720px;margin:0 auto;padding:87px 24px 168px}
+.contents h2{margin:0}
+.contents h3{margin:39px 0 3px;color:var(--TextSecondary);font-weight:500}
+.contents ul{list-style:none}
+.contents li{font-size:1.5rem;line-height:1.25;font-weight:700}
+.contents li>a,.soon{display:flex;align-items:center;min-height:48px;padding:6px 0;text-decoration:none}
+.contents .soon{color:var(--TextSecondary)}
+.contents p{margin-top:39px}
+@media(min-width:720px){.contents-in{display:grid;grid-template-columns:1fr 1fr;column-gap:48px}.contents h2,.contents p{grid-column:1/-1}}
+@media(forced-colors:active){.pill,.round,.menu,.card{border:1px solid}}
+/* Reading order is left to right; the stacking puts the X in front of what folds into it. */
+.row>.pill{z-index:1}
+.row>.hit:first-child{z-index:2}
+/* Script moves focus here after a section change; Tab never lands on it. */
+.panel:focus-visible{outline:none}
+.page-in>.card+.card{margin-top:15px}
+.search{display:flex;align-items:center;min-height:54px;padding-block:0}
+
+/* On an upright tablet the whole demo fits above the site's own row */
+@media(min-width:720px) and (orientation:portrait){.stage{height:clamp(440px,calc(100svh - 394px),852px)}}
+/* On its side there is no room for both rows, so the demo's starts below the screen */
+@media(min-width:720px) and (orientation:landscape){.stage{height:clamp(440px,calc(100svh - 100px),852px)}}
+
+/* On a computer */
+.desk main{display:grid;grid-template-columns:216px minmax(0,640px);column-gap:63px;justify-content:center;align-items:start;padding:0 39px}
+.desk.split main{grid-template-columns:216px minmax(0,1fr) 397px;max-width:1440px;margin:0 auto}
+/* The space at the end sits inside the text: under the whole grid it would push the two sticky sides up. */
+.desk .text{max-width:none;margin:0;padding:39px 0 87px;min-width:0}
+.desk .side{display:flex;flex-direction:column;position:sticky;top:0;height:calc(100svh - 1px);padding-top:39px;font-size:.9375rem;line-height:1.252;z-index:13}
+.index{position:relative;flex:1;min-height:0;margin-top:9px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:15px 0 63px;-webkit-mask:linear-gradient(transparent,#000 15px,#000 calc(100% - 63px),transparent);mask:linear-gradient(transparent,#000 15px,#000 calc(100% - 63px),transparent)}
+.index>:first-child>h3:first-child{margin-top:0}
+.brand{font-size:1.5rem;font-weight:700;padding-left:15px}
+.side h3{margin:24px 0 6px;padding-left:15px;font-size:.9375rem;font-weight:700}
+.side ul{list-style:none}
+.side li>a,.side .soon{display:flex;align-items:center;min-height:33px;padding:6px 15px;border-radius:9px;text-decoration:none}
+.side li>a{position:relative;z-index:0}
+.side li>a::before{content:"";position:absolute;inset:0;z-index:-1;clip-path:var(--sq,none)}
+.side .soon{color:var(--TextSecondary)}
+.side a[aria-current]::before,.side a:hover::before{background:rgba(163,162,167,.15)}
+.side .sub{margin-top:24px;padding-left:15px}
+.desk h1{font-size:3.9375rem;margin:3px 0 15px}
+.desk .lede{font-size:1.5rem;line-height:1.35}
+.desk .tabs-slot{display:block;position:sticky;top:15px;z-index:13;width:max-content;margin-top:39px}
+/* Rows in Cyclo have corners of 15. The 6 around the tabs leaves 9 for the one inside. */
+.desk .site-pill{width:auto;height:54px;border-radius:15px;font-size:.9375rem}
+.desk .strip{position:relative;padding:6px;height:54px}
+.desk .strip .dot{top:6px;height:42px;border-radius:9px;clip-path:var(--sq,none)}
+.desk .tab-text{height:42px;border-radius:9px}
+.desk .tab-text .tab-skin{padding:0 18px;border-radius:9px}
+.desk .tab-text:hover .tab-skin{color:var(--TextPrimary)}
+.desk .site-row,.desk .site-menu,.desk .contents,.desk .edge.bottom.fixed,.desk .scrim{display:none}
+.desk .edge.top.fixed{height:87px}
+.desk footer{margin-inline:0}
+.split .beside{display:block;position:sticky;top:39px;z-index:13}
+.split .beside .live{margin:0 2px}
+.split .switches{grid-template-columns:1fr;padding-inline:24px}
+.split .live+p,.split .panel>p:first-child{margin-top:39px}
+.desk h2{font-size:2rem}.desk .hero>h2{font-size:1.0625rem}.desk .panel>p{font-size:1.1875rem;line-height:1.5}.desk .panel p.sub,.desk .facts{font-size:1.0625rem}.desk .panel>.note,.desk .points p.sub{font-size:.9375rem}.desk .quote{font-size:2.4375rem;line-height:1.18}
+/* One column: the demo's row has to be in the first view */
+.desk:not(.split) .stage{height:clamp(400px,calc(100svh - 385px),852px)}
+.split .stage{height:clamp(400px,calc(100svh - 185px),852px)}
+.desk .panels:not(.moving){z-index:0}
+/* Sections change height while they slide. Without this the browser holds on to the footer and scrolls by itself. */
+html{overflow-anchor:none}
