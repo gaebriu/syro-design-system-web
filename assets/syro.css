@@ -59,6 +59,8 @@ p+p{margin-top:12px}
 .panel{display:flow-root;outline-offset:12px}
 .js .panel:not(.flow){position:absolute;left:var(--bleed);right:var(--bleed)}
 .js main{overflow-x:clip}
+/* Nothing shows until the scripts have built the page and the type is in, or it would be seen falling into place. */
+.wait body{opacity:0}
 .panels{touch-action:pan-y pinch-zoom;}
 .note{color:var(--TextSecondary);font-size:.9375rem;line-height:1.5;margin-top:15px}
 .next{display:block;margin-top:63px;text-decoration:none}

@@ -82,4 +82,5 @@ function size(){place();wide=desk||innerWidth>=720;doc.classList.toggle('wide',w
 addEventListener('resize',size);DESK.addEventListener('change',size);const here=side.querySelector('[aria-current]');if(here)index.scrollTop=Math.max(0,here.offsetTop+here.offsetHeight+87-index.clientHeight);still.addEventListener('change',()=>{px.render(px.x);cx.render(cx.x)});document.fonts.ready.then(size);/* Text size can change without the window changing. */new ResizeObserver(size).observe(strip);
 document.querySelectorAll('.fig,.side li>a,.tab-skin,.points>li').forEach(squircle);document.querySelectorAll('.next').forEach(a=>{const k=a.firstElementChild;surface(k,{r:15},ctx);press(a,k,ctx)});
 cover.inert=true;cx.snap(0);mark2();const first=Math.max(0,panels.findIndex(p=>'#'+p.id===location.hash));base=cur=first;arrange();px.snap(first);size();if(location.hash)scrollTo(0,0);
+Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]).then(()=>{size();doc.classList.remove('wait')});
 })();
