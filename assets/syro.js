@@ -63,12 +63,14 @@ const LUM=/Chrom(e|ium)\//.test(navigator.userAgent);
 if(LUM){document.documentElement.classList.add('lum');const Y=[.3,.59,.11],m=[0,1,2].map(r=>[...[0,1,2].map(c=>(r===c)-Y[c]),0,16.1/255].join(' ')).join(' ')+' 0 0 0 1 0';
   document.body.append(s('svg',{width:0,height:0,'aria-hidden':'true',style:'position:absolute'},s('filter',{id:'smoked',x:0,y:0,width:'100%',height:'100%','color-interpolation-filters':'sRGB'},[0,1,2].map(()=>s('feColorMatrix',{values:m})))))}
 /* Falloff (ProgressiveBlur.kt): the blur grows evenly from nothing to its full strength at the edge of the screen. Each
-   layer blurs what the one before already blurred. With five the steps don't show; every layer more slows scrolling down. */
+   layer blurs what the one before already blurred. Every layer more slows
+   scrolling down: three on a computer, two where a finger does the scrolling. With only two, the first has to be
+   there sooner or sharp text shows through it. */
 const EDGE=11.5;
-function Edge(top,cls=''){const N=5,to=top?'top':'bottom';return h('div','edge '+to+' '+cls,Array.from({length:N},(_,i)=>{const e=h('i'),b='blur('+(EDGE/N*Math.sqrt(2*i+1)).toFixed(2)+'px)',from=100*i/N,m=`linear-gradient(to ${to},transparent,#000 ${(100/(N-i)).toFixed(2)}%)`;e.style.cssText=`${top?'bottom':'top'}:${from}%;-webkit-backdrop-filter:${b};backdrop-filter:${b};-webkit-mask-image:${m};mask-image:${m}`;return e}))}
+function Edge(top,cls=''){const N=matchMedia('(pointer:coarse)').matches?2:3,to=top?'top':'bottom';return h('div','edge '+to+' '+cls,Array.from({length:N},(_,i)=>{const e=h('i'),b='blur('+(EDGE/N*Math.sqrt(2*i+1)).toFixed(2)+'px)',from=100*i/N,m=`linear-gradient(to ${to},transparent,#000 ${N===2&&!i?25:(100/(N-i)).toFixed(2)}%)`;e.style.cssText=`${top?'bottom':'top'}:${from}%;-webkit-backdrop-filter:${b};backdrop-filter:${b};-webkit-mask-image:${m};mask-image:${m}`;return e}))}
 
 /* Surfaces. Each layer carries its own opacity (--a): fading the parent would switch the blur off. */
-function surface(el,o,ctx){el.classList.add('sf');const add=c=>el.prepend(h('i','l '+c));if(o.rim)add('rim');if(o.veil)add('veil');if(o.blur||o.veil)add('plain');add('fill');if(o.blur||o.veil)add(o.blur?'bd':'bd still');if(o.shadow)add('sh'+o.shadow);if(o.r){el.style.borderRadius=o.r+'px';squircle(el)}if(o.light)light(el,ctx,o.light);return el}
+function surface(el,o,ctx){el.classList.add('sf');const add=c=>el.prepend(h('i','l '+c));if(o.rim)add('rim');if(o.blur||o.veil)add('plain');if(o.veil)add('veil');if(!o.veil)add('fill');if(o.blur)add('bd');if(o.shadow)add('sh'+o.shadow);if(o.r){el.style.borderRadius=o.r+'px';squircle(el)}if(o.light)light(el,ctx,o.light);return el}
 function light(el,ctx,strength){const dot=h('i'),wrap=h('i','l light',dot);el.append(wrap);let R=120;
   const draw=()=>{dot.style.cssText=`width:${2*R}px;height:${2*R}px;left:${x.x-R}px;top:${y.x-R}px;opacity:${clamp(a.x,0,1)*strength}`},x=new Spring(0,draw,.1),y=new Spring(0,draw,.1),a=new Spring(0,draw);
   const at=e=>{const r=el.getBoundingClientRect(),k=el.offsetWidth/(r.width||1);return[(e.clientX-r.left)*k,(e.clientY-r.top)*k]};let id=null;
@@ -79,16 +81,12 @@ function light(el,ctx,strength){const dot=h('i'),wrap=h('i','l light',dot);el.ap
 /* Icons that become other icons (MorphIcon.kt): three strokes, 2.65 wide, on a grid of 24. */
 const GLYPH={Plus:[12,18.16,12,5.84,12,12,5.84,12,12,12,18.16,12],Close:[6.4,6.4,17.6,17.6,12,12,6.4,17.6,12,12,17.6,6.4]};
 function strokes(){const p=s('path',{fill:'none',stroke:'var(--TextPrimary)','stroke-width':2.65,'stroke-linecap':'round'}),e=s('svg',{class:'ico',width:24,height:24,viewBox:'0 0 24 24','aria-hidden':'true'},p);
-  e.set=a=>{let d='';for(let i=0;i<12;i+=2)d+=(i%4?'L':'M')+a[i].toFixed(3)+' '+a[i+1].toFixed(3);p.setAttribute('d',d)};e.mix=(a,b,t)=>e.set(a.map((v,i)=>lerp(v,b[i],t)));return e}
+  let was;e.set=a=>{let d='';for(let i=0;i<12;i+=2)d+=(i%4?'L':'M')+a[i].toFixed(3)+' '+a[i+1].toFixed(3);if(d!==was)p.setAttribute('d',was=d)};e.mix=(a,b,t)=>e.set(a.map((v,i)=>lerp(v,b[i],t)));return e}
 function plusToClose(t){const g=t*Math.PI/4,len=lerp(1,7.92/6.16,t),c=Math.cos(g)*len,n=Math.sin(g)*len,P=GLYPH.Plus,o=[];for(let i=0;i<12;i+=2){const x=P[i]-12,y=P[i+1]-12;o.push(12+x*c-y*n,12+x*n+y*c)}return o}
 /* The gear turning into an X (GearMorph.kt): one outline of 180 points around the same centre. */
-let outline;
-function gearOutline(N){if(outline)return outline;const src=s('path',{d:D.icons.SettingsLarge.d.split('Z')[0]+'Z'}),len=src.getTotalLength(),gear=new Array(N).fill(0);
-  for(let i=0;i<N*8;i++){const p=src.getPointAtLength(len*i/(N*8)),a=Math.atan2(p.y-12,p.x-12),k=Math.floor((a/(2*Math.PI)*N+N)%N);gear[k]=Math.max(gear[k],Math.hypot(p.x-12,p.y-12))}
-  for(let i=0;i<N;i++)if(!gear[i])gear[i]=gear[(i+N-1)%N];return outline=gear}
-function GearIcon(){const N=180,gear=gearOutline(N),path=s('path',{fill:'var(--TextPrimary)','fill-rule':'evenodd'}),e=s('svg',{class:'ico',width:24,height:24,viewBox:'0 0 24 24','aria-hidden':'true'},path);
+function GearIcon(){const N=180,gear=D.gear,path=s('path',{fill:'var(--TextPrimary)','fill-rule':'evenodd'}),e=s('svg',{class:'ico',width:24,height:24,viewBox:'0 0 24 24','aria-hidden':'true'},path);
   const arm=f=>{const c=Math.abs(Math.cos(f)),n=Math.abs(Math.sin(f)),side=n<1e-4?1e9:1.325/n;return side*c<=7.92?side:7.92*c+Math.sqrt(Math.max(0,1.325*1.325-7.92*7.92*n*n))},cross=a=>Math.max(arm(a-Math.PI/4),arm(a+Math.PI/4));
-  e.set=t=>{let d='';for(let i=0;i<N;i++){const a=i*2*Math.PI/N,f=(i-t*N/4+2*N)%N,k=Math.floor(f),r=lerp(lerp(gear[k],gear[(k+1)%N],f-k),cross(a),t);d+=(i?'L':'M')+(12+r*Math.cos(a)).toFixed(2)+' '+(12+r*Math.sin(a)).toFixed(2)}d+='Z';const o=3.5*(1-smooth(t,0,.45));if(o>.05)d+=`M${12-o} 12a${o} ${o} 0 1 0 ${2*o} 0a${o} ${o} 0 1 0 ${-2*o} 0Z`;path.setAttribute('d',d)};e.set(0);return e}
+  let was;e.set=t=>{if(t===was)return;was=t;let d='';for(let i=0;i<N;i++){const a=i*2*Math.PI/N,f=(i-t*N/4+2*N)%N,k=Math.floor(f),r=lerp(lerp(gear[k],gear[(k+1)%N],f-k),cross(a),t);d+=(i?'L':'M')+(12+r*Math.cos(a)).toFixed(2)+' '+(12+r*Math.sin(a)).toFixed(2)}d+='Z';const o=3.5*(1-smooth(t,0,.45));if(o>.05)d+=`M${12-o} 12a${o} ${o} 0 1 0 ${2*o} 0a${o} ${o} 0 1 0 ${-2*o} 0Z`;path.setAttribute('d',d)};e.set(0);return e}
 
 /* A round button, 72 (CycloRoundButton). */
 function Round(ctx,o){const skin=h('span','round'),b=h('button','hit',skin,{'aria-label':o.label});surface(skin,o.accent?{shadow:39}:{blur:39,rim:true,shadow:39,light:.8},ctx);if(o.accent)skin.classList.add('acc');const i=h('span','ic',o.icon);skin.append(i);press(b,skin,ctx,{scale:.88,click:o.click,icon:p=>o.press&&!ctx.reduced&&o.press(i,p)});b.skin=skin;return b}
@@ -107,7 +105,7 @@ function BottomRow(ctx,o){const gear=GearIcon(),plus=strokes();
     put(trail,tx,size*lerp(1,.7,smooth(c,.6,1)),1-smooth(c,.88,.98));put(lead,lx,size,1);put(pill,(lx+tx)/2,k*sq,Math.min(1,sq*4),-36*k*(1-sq));
     const pw=lerp(177,72,fold),p=clamp(st.page,0,1),fa=1-smooth(fold,.1,.7),b=Math.sin(Math.PI*p);pill.style.width=pw+'px';
     dots.forEach((d,i)=>{d.style.opacity=R?.1521*(1-Math.abs(p-i))*show:i?0:.1521*fa*show;d.style.transform=R?`translateX(${9+87*i}px)`:`translateX(${lerp((pw-177)/2+9+87*p,(pw-72)/2,fold)}px) scale(${1+.22*b},${1-.08*b})`});
-    tabs.forEach((t,i)=>{t.style.transform=`translateX(${(pw-177)/2+9+87*i+87*(.5-i)*fold}px) scale(${1-.4*fold})`;t.style.opacity=fa*show;t.on.style.opacity=clamp(1-Math.abs(st.page-i),0,1);const sel=Math.round(p)===i;t.setAttribute('aria-selected',sel);t.tabIndex=sel&&!open?0:-1});
+    tabs.forEach((t,i)=>{t.style.transform=`translateX(${(pw-177)/2+9+87*i+87*(.5-i)*fold}px) scale(${1-.4*fold})`;t.style.opacity=fa*show;t.on.style.opacity=clamp(1-Math.abs(st.page-i),0,1);const sel=Math.round(p)===i;if(t.sel!==sel)t.setAttribute('aria-selected',t.sel=sel);const n=sel&&!open?0:-1;if(t.tabIndex!==n)t.tabIndex=n});
     gear.set(smooth(c,0,.7));plus.set(plusToClose(R?0:c))}
   row.set=n=>{Object.assign(st,n);draw()};row.state=st;
   row.setOpen=v=>{open=v;lead.setAttribute('aria-label',v?T('sleep_prompt_close'):T('main_settings'));pill.inert=trail.inert=v;draw()};
@@ -122,11 +120,8 @@ function Menu(ctx,items,pick){const btns=items.map((t,i)=>{const skin=h('span','
 const MOOD=['MoodViolet','MoodBlue','MoodOkay','MoodSky','MoodMint'],FACE=['Mood','SentimentSatisfied','SentimentNeutral','SentimentDissatisfied','SentimentDissatisfied'];
 const mood=x=>{x=clamp(x,0,4);const i=Math.min(3,Math.floor(x));return x===i?`var(--${MOOD[i]})`:`color-mix(in oklab,var(--${MOOD[i+1]}) ${((x-i)*100).toFixed(1)}%,var(--${MOOD[i]}))`};
 /* A face changing expression (AnimatedFace.kt): the disc and the eyes stay, and the mouth goes from one shape to the next. */
-let parts;
-function faceParts(){if(parts)return parts;const cut=FACE.map(f=>D.icons[f].d.split('Z').filter(x=>x.trim()).map(d=>{const p=s('path',{d:d+'Z'}),L=p.getTotalLength(),at=n=>p.getPointAtLength((n%L+L)%L),scan=Array.from({length:120},(_,i)=>at(i*L/120));return{d:d+'Z',L,at,scan,top:Math.min(...scan.map(q=>q.y))}})),n=24;
-  return parts={body:cut[0].filter(p=>p.top<8).map(p=>p.d).join(''),mouths:cut.map(ps=>{const m=ps.find(p=>p.top>8),end=k=>m.scan.reduce((b,q,i)=>k*q.x<k*m.scan[b].x?i:b,0)*m.L/120,l=end(1),ahead=((end(-1)-l)%m.L+m.L)%m.L,half=w=>Array.from({length:n},(_,i)=>m.at(l+w*i/(n-1))),y=q=>q.reduce((a,p)=>a+p.y,0),one=half(ahead),two=half(ahead-m.L);return y(one)<y(two)?[...one,...two.reverse()]:[...two,...one.reverse()]})}}
-function Face(ctx,level){const {body,mouths}=faceParts(),a=s('path',{'fill-rule':'evenodd'}),b=s('path',{'fill-rule':'evenodd'}),e=s('svg',{class:'ico face',width:15,height:15,viewBox:'0 0 15 15','aria-hidden':'true'},[a,b]);
-  const shape=(p,i,t)=>p.setAttribute('d',body+mouths[i].map((q,k)=>(k?'L':'M')+lerp(q.x,mouths[Math.min(i+1,4)][k].x,t).toFixed(3)+' '+lerp(q.y,mouths[Math.min(i+1,4)][k].y,t).toFixed(3)).join('')+'Z');
+function Face(ctx,level){const {body,mouths}=D.face,a=s('path',{'fill-rule':'evenodd'}),b=s('path',{'fill-rule':'evenodd'}),e=s('svg',{class:'ico face',width:15,height:15,viewBox:'0 0 15 15','aria-hidden':'true'},[a,b]);
+  const shape=(p,i,t)=>p.setAttribute('d',body+mouths[i].map((q,k)=>(k?'L':'M')+lerp(q[0],mouths[Math.min(i+1,4)][k][0],t).toFixed(3)+' '+lerp(q[1],mouths[Math.min(i+1,4)][k][1],t).toFixed(3)).join('')+'Z');
   e.set=x=>{x=clamp(x,0,4);const i=Math.min(3,Math.floor(x)),t=x-i;if(ctx.reduced&&t){shape(a,i,0);a.style.fill=mood(i);a.style.opacity=1-t;shape(b,i+1,0);b.style.fill=mood(i+1);b.style.opacity=t}else{shape(a,i,t);a.style.fill=mood(x);a.style.opacity=1;b.style.opacity=0}};
   /* It lifts and leans back when things get better, and sinks when they get worse. */
   const lean=()=>{e.style.transform=tilt.x||lift.x||tall.x||wide.x?`translateY(${lift.x}px) rotate(${tilt.x}deg) scale(${1+wide.x},${1+tall.x})`:''},tilt=new Spring(0,lean),lift=new Spring(0,lean),tall=new Spring(0,lean),wide=new Spring(0,lean),at=new Spring(level,e.set);let now=level;

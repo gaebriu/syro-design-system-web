@@ -80,13 +80,13 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .sf>.sh39,.sf>.sh24{clip-path:none;box-shadow:0 4px 39px rgba(0,0,0,.24)}
 .sf>.sh24{box-shadow:0 4px 24px rgba(0,0,0,.24)}
 .sf>.bd{-webkit-backdrop-filter:blur(11.8px) brightness(.28);backdrop-filter:blur(11.8px) brightness(.28)}
-.sf>.bd.still{-webkit-backdrop-filter:none;backdrop-filter:none}
 .sf>.fill{background:var(--GlassFill)}
-.sf>.bd:not(.still)~.fill{background:rgba(16,16,17,.6)}
+.sf>.bd~.fill{background:rgba(16,16,17,.6)}
 .lum .sf>.bd{backdrop-filter:blur(11.8px) url(#smoked)}
-.lum .sf>.bd.still{backdrop-filter:url(#smoked)}
 .lum .sf>.bd~.fill{display:none}
-.sf>.veil{background:rgba(16,16,17,.39)}
+/* Cards sit on nothing but black and the Skylight, so a see-through fill gives the same tint. A filter on every card
+   that scrolls was a third of the work on a touch screen. */
+.sf>.veil{background:rgba(21,21,22,.75)}
 .sf>.rim{box-shadow:inset 0 2px 2px rgba(163,162,167,.09),inset 0 -2px 2px rgba(163,162,167,.09)}
 /* The light sits on the glass and under what is written on it, and is gone by the time it reaches its radius. */
 .sf>.light{overflow:hidden}
@@ -95,8 +95,6 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
    switching it off redraws the icons half a pixel away. */
 .sf>.plain{display:none;background:var(--GlassFill);opacity:calc(var(--a,1)*(1 - var(--tex,1)))}
 .flat .sf>.plain{display:block}
-/* A page dims through --a, piece by piece */
-.page-in>p,.page-in>.sf>:not(.l),.page-in>.nav-hit>.sf>:not(.l){opacity:var(--a,1)}
 .lit{position:absolute;inset:0;border-radius:inherit;clip-path:var(--sq,none);background:var(--TextPrimary);opacity:0;pointer-events:none}
 .lit.spot{background:radial-gradient(circle farthest-side,var(--TextPrimary),rgba(252,252,254,0))}
 
@@ -124,7 +122,7 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .edge.bottom{bottom:0;height:120px;--to:bottom}
 .edge>i{position:absolute;inset:0}
 .edge::after{content:"";position:absolute;inset:0;background:linear-gradient(to var(--to),rgba(1,1,1,0),#010101)}
-/* Five layers of blur add up, so each one has to go sooner for the whole to fade evenly. */
+/* The layers of blur add up, so each one has to go sooner for the whole to fade evenly. */
 .edge>i{opacity:calc(var(--tex,1)*var(--tex,1)*var(--tex,1))}
 .edge::after{opacity:var(--tex,1)}
 .flat .edge::before{content:"";position:absolute;inset:0;opacity:calc(1 - var(--tex,1));background:linear-gradient(to var(--to),rgba(1,1,1,0),rgba(1,1,1,.32) 28%,rgba(1,1,1,.68) 50%,#010101 85%)}
