@@ -1,6 +1,6 @@
 /* The live pieces of the Bottom bar page. */
 (function(){'use strict';
-const {D,T,Edge,Spring,searchBox,h,icon,surface,press,pan,BottomRow,Scroller,navRow,SwitchRow,WakeCard,MeterCard,FactorsCard,MoodCard,Chart,MoodChart,RoutineCard,clamp,lerp,rubber}=window.Syro;
+const {D,T,Edge,Spring,Scene,css,n3,searchBox,h,icon,surface,press,pan,BottomRow,Scroller,navRow,SwitchRow,WakeCard,MeterCard,FactorsCard,MoodCard,Chart,MoodChart,RoutineCard,clamp,lerp,rubber}=window.Syro;
 /* Orchid Twilight, the colours from 19:00 to 21:00. The demo is set at 20:15 on Monday the 28th. */
 const SKY=['#251144','#af578b'],NOW=20*60+15,still=matchMedia('(prefers-reduced-motion: reduce)');
 /* A month of made-up days, from Tuesday the 1st: how the night went (0 the best, 4 the worst), coffees, mL of water and the
@@ -46,17 +46,17 @@ function demo(root){
   const feed=h('div','page',feedIn),saved=h('div','page',savedIn),glow=h('div','skylight'),main=h('div','world',[glow,feed,saved]),sett=h('div','page settings',setIn),edges=[Edge(true),Edge(false)];
   feed.tabIndex=saved.tabIndex=sett.tabIndex=0;feed.setAttribute('role','region');feed.setAttribute('aria-label',T('main_tab_feed'));saved.setAttribute('role','region');saved.setAttribute('aria-label',T('main_tab_saved'));sett.setAttribute('role','region');sett.setAttribute('aria-label',T('settings_title'));
   const stage=h('div','stage',null,{'data-stage':'',role:'group','aria-label':'Live bottom bar'});let page=0,open=false;
-  const row=BottomRow(ctx,{page:i=>go(i),settings:()=>cover(1),close:()=>cover(0)});
+  const state={width:393,get page(){return px.x},get cover(){return cx.x},get hidden(){return hide.x}};
+  /* Both pages, Settings, the light and the row are one drawing. */
+  let W=1,H=1;const see=(e,v)=>css(e,'visibility',v?'':'hidden');
+  const scene=new Scene(()=>{const R=ctx.reduced,x=px.x,c=clamp(x,0,1),b=Math.sin(Math.PI*c),y=cx.x,t=clamp(y,0,1);
+    css(feed,'transform',R?'none':`translateX(${n3(-x*W)}px)`);css(saved,'transform',R?'none':`translateX(${n3((1-x)*W)}px)`);css(feedIn,'opacity',n3(R?clamp(1-2*c,0,1):lerp(1,.4,c)));css(savedIn,'opacity',n3(R?clamp(2*c-1,0,1):lerp(.4,1,c)));see(feed,x<.999);see(saved,x>.001);
+    css(glow,'opacity',n3(.63*(1-c)*(R?1:lerp(1,.55,b))));css(glow,'transform',`scale(${n3(R?1:lerp(1,.86,b))})`);
+    css(main,'transform',R?'none':`translateY(${n3(-y*H)}px)`);css(sett,'transform',R?'none':`translateY(${n3((1-y)*H)}px)`);css(sett,'opacity',n3(R?t:1));see(main,y<.999);see(sett,y>.001);row.draw()},()=>row.live()),
+   px=scene.spring(0,.0006),cx=scene.spring(0,.0006),hide=scene.spring(0);
+  const row=BottomRow(ctx,{state,page:i=>go(i),settings:()=>cover(1),close:()=>cover(0)});
   stage.append(main,sett,...edges,row);root.append(stage);
   const scroll=[Scroller(feed,feedIn),Scroller(saved,savedIn),Scroller(sett,setIn)];
-  const fade=(e,a)=>{e.firstChild.style.opacity=a};
-  const px=new Spring(0,x=>{const w=stage.offsetWidth,c=clamp(x,0,1),b=Math.sin(Math.PI*c);
-    if(ctx.reduced){feed.style.transform=saved.style.transform='';fade(feed,clamp(1-2*c,0,1));fade(saved,clamp(2*c-1,0,1))}
-    else{feed.style.transform=`translateX(${-x*w}px)`;saved.style.transform=`translateX(${(1-x)*w}px)`;fade(feed,lerp(1,.4,clamp(x,0,1)));fade(saved,lerp(1,.4,clamp(1-x,0,1)))}
-    feed.style.visibility=x>=.999?'hidden':'';saved.style.visibility=x<=.001?'hidden':'';glow.style.opacity=.63*(1-c)*(ctx.reduced?1:lerp(1,.55,b));glow.style.transform=ctx.reduced?'':`scale(${lerp(1,.86,b)})`;row.set({page:x})},.0006);
-  const cx=new Spring(0,c=>{const H=stage.offsetHeight,t=clamp(c,0,1);if(ctx.reduced){main.style.transform=sett.style.transform='';sett.style.opacity=t}else{main.style.transform=`translateY(${-c*H}px)`;sett.style.transform=`translateY(${(1-c)*H}px)`;sett.style.opacity=1}
-    main.style.visibility=c>=.999?'hidden':'';sett.style.visibility=c<=.001?'hidden':'';row.set({cover:c})},.0006);
-  const hide=new Spring(0,x=>row.set({hidden:x}));
   function go(i,v){page=i;feed.inert=i===1;saved.inert=i===0;px.to(i,ctx.reduced?'Gentle':'Page',v)}
   function cover(c,v){const was=open;open=c===1;main.inert=open;sett.inert=!open;row.setOpen(open);if(open&&!was&&stage.contains(document.activeElement))row.lead.focus({preventScroll:true});cx.to(c,ctx.reduced?'Gentle':'Sheet',v??null)}
   stage.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){e.stopPropagation();cover(0)}const v={ArrowDown:120,ArrowUp:-120,PageDown:360,PageUp:-360}[e.key];if(v&&!e.defaultPrevented&&!row.contains(e.target)){e.preventDefault();const sc=now();sc.to(sc.y+v)}});
@@ -74,15 +74,13 @@ function demo(root){
       if(axis==='x'){if(open||cx.x>.001)return;mode='page';from=px.x;px.stop();return}
       if(cx.moving){mode='cover';from=cx.x;cx.stop();return}
       if(onRow&&open)return;mode=open?'maybe':'scroll';now().start();hide.to(1,'ContentOut')},
-    move:d=>{const W=stage.offsetWidth,H=stage.offsetHeight;
-      if(mode==='page'){const x=from-d/W,c=clamp(x,0,1);px.snap(c+rubber(x-c,1))}
+    move:d=>{if(mode==='page'){const x=from-d/W,c=clamp(x,0,1);px.snap(c+rubber(x-c,1))}
       if(mode==='maybe'&&d){mode=d>0&&scroll[2].y<=.5?'cover':'scroll';if(mode==='cover'){from=cx.x;hide.to(0,'VeilOut')}}
       /* Settings is all the way up and the finger keeps going: from there on it scrolls. */
       if(mode==='cover'&&from-d/H>1){if(!open)cover(1);cx.snap(1);mode='scroll';base=(from-1)*H;now().start();hide.to(1,'ContentOut')}
       if(mode==='cover')cx.snap(clamp(from-d/H,0,1));
       if(mode==='scroll')now().move(d-base)},
-    end:v=>{const W=stage.offsetWidth,H=stage.offsetHeight;
-      if(mode==='page'){v=-v/W;go(Math.abs(v)>.55?(v>0?1:0):px.x>.5?1:0,v)}
+    end:v=>{if(mode==='page'){v=-v/W;go(Math.abs(v)>.55?(v>0?1:0):px.x>.5?1:0,v)}
       if(mode==='cover'){v=-v/H;cover(Math.abs(v)>.55?(v>0?1:0):cx.x>.5?1:0,v)}
       if(mode==='scroll')now().end(v);hide.to(0,'VeilOut');mode=''}});
   /* Beside the text, the wheel scrolls the demo it is over. Inside the text it keeps scrolling the page. */
@@ -91,12 +89,12 @@ function demo(root){
   /* The drawing with and without textures fade into each other while everything keeps moving. */
   const tex=new Spring(1,x=>{stage.style.setProperty('--tex',clamp(x,0,1));stage.classList.toggle('flat',x<1)});
   /* A page already on its way arrives the way it left; the next one follows the new setting. */
-  let calm=ctx.reduced;const settle=()=>{if(px.moving||cx.moving)return requestAnimationFrame(settle);if(ctx.reduced===calm)return;ctx.reduced=calm;px.render(px.x);cx.render(cx.x)};
+  let calm=ctx.reduced;const settle=()=>{if(px.moving||cx.moving)return requestAnimationFrame(settle);if(ctx.reduced===calm)return;ctx.reduced=calm;scene.show()};
   const calmRow=SwitchRow(ctx,T('settings_reduce_motion'),calm,()=>{calm=!calm;settle();calmRow.show(calm)}),texRow=SwitchRow(ctx,T('settings_advanced_textures'),true,()=>{ctx.textures=!ctx.textures;tex.to(ctx.textures?1:0,'VeilOut');texRow.show(ctx.textures)});
   root.append(h('div','switches',[texRow,calmRow]));
   still.addEventListener('change',()=>{calm=still.matches;settle();calmRow.show(calm)});
-  new ResizeObserver(()=>{row.set({width:stage.offsetWidth});px.render(px.x);cx.render(cx.x)}).observe(stage);
-  saved.inert=sett.inert=true;px.render(0);cx.render(0)}
+  new ResizeObserver(()=>{W=stage.offsetWidth;H=stage.offsetHeight;state.width=W;scene.refresh()}).observe(stage);
+  saved.inert=sett.inert=true;scene.show()}
 
 /* Drawings of the same row, for the measurements and for running Rise by hand. */
 function figure(root,scrub){const ctx={reduced:false,textures:true},row=BottomRow(ctx,{page(){},settings(){},close(){}});row.inert=true;row.setAttribute('aria-hidden','true');const box=h('div','fig-row',row);root.prepend(box);

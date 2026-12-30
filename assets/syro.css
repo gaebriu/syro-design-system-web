@@ -14,6 +14,8 @@ i{font-style:normal}
 :focus{outline:none}
 :focus-visible{outline:2px solid var(--TextPrimary);outline-offset:3px}
 .ico{display:block;flex:none;overflow:visible}
+.film{display:block;width:24px;height:24px;overflow:hidden}
+.film>svg{display:block}
 .sub{color:var(--TextSecondary)}
 .skip{position:fixed;left:24px;top:-99px;z-index:30;padding:12px 15px;background:var(--Accent)}
 .skip:focus{top:24px}
@@ -58,7 +60,10 @@ p+p{margin-top:12px}
 /* Each page keeps its first margin inside, so it measures the same while it moves and once it settles. */
 .panel{display:flow-root;outline-offset:12px}
 .js .panel:not(.flow){position:absolute;left:var(--bleed);right:var(--bleed)}
+/* The pages waiting at the side are already laid out, so a swipe doesn't have to stop for it. */
+.panel.off{visibility:hidden;height:0;overflow:hidden}
 .js main{overflow-x:clip}
+html:not(.desk) main,.contents,.menu{will-change:transform}
 /* Nothing shows until the scripts have built the page and the type is in, or it would be seen falling into place. */
 .wait body{opacity:0}
 .panels{touch-action:pan-y pinch-zoom;}
@@ -76,25 +81,38 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .sf{position:relative;isolation:isolate}
 /* --sq is the outline with smooth corners. Every shape draws its own, so none may inherit it. */
 .sf,.skin{--sq:none}
-.sf>.l{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:var(--a,1);clip-path:var(--sq,none)}
-.sf>.sh39,.sf>.sh24{clip-path:none;box-shadow:0 4px 39px rgba(0,0,0,.24)}
-.sf>.sh24{box-shadow:0 4px 24px rgba(0,0,0,.24)}
-.sf>.bd{-webkit-backdrop-filter:blur(11.8px) brightness(.28);backdrop-filter:blur(11.8px) brightness(.28)}
-.sf>.fill{background:var(--GlassFill)}
-.sf>.bd~.fill{background:rgba(16,16,17,.6)}
-.lum .sf>.bd{backdrop-filter:blur(11.8px) url(#smoked)}
-.lum .sf>.bd~.fill{display:none}
+.l{position:absolute;inset:0;border-radius:inherit;pointer-events:none;clip-path:var(--sq,none)}
+.sf>.l,.k1,.half{z-index:-1}
+.sf>.sh39,.sf>.sh24{clip-path:none}
+.sh39{box-shadow:0 4px 39px rgba(0,0,0,.24)}
+.sh24{box-shadow:0 4px 24px rgba(0,0,0,.24)}
+.bd{-webkit-backdrop-filter:blur(11.8px) brightness(.28);backdrop-filter:blur(11.8px) brightness(.28)}
+.l.fill{background:var(--GlassFill)}
+.bd~.l.fill{background:rgba(16,16,17,.6)}
+.lum .bd{backdrop-filter:blur(11.8px) url(#smoked)}
+.lum .bd~.l.fill{display:none}
 /* Cards sit on nothing but black and the Skylight, so a see-through fill gives the same tint. A filter on every card
    that scrolls was a third of the work on a touch screen. */
-.sf>.veil{background:rgba(21,21,22,.75)}
-.sf>.rim{box-shadow:inset 0 2px 2px rgba(163,162,167,.09),inset 0 -2px 2px rgba(163,162,167,.09)}
+.veil{background:rgba(21,21,22,.75)}
+.rim{box-shadow:inset 0 2px 2px rgba(163,162,167,.09),inset 0 -2px 2px rgba(163,162,167,.09)}
+/* A shape that gets narrower: see surface() */
+.k1,.k2,.half,.half>i{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.k1{overflow:hidden}
+.half{overflow:hidden;border-radius:0}
+.half>i{border-radius:var(--r,39px)}
+.rim-a>i,.rim-b>i{clip-path:var(--sq,none)}
+.rim-a{right:50%}.rim-a>i{right:-100%}
+.rim-b{left:50%}.rim-b>i{left:-100%}
+.sh39-a{inset:-72px 50% -72px -72px}.sh39-a>i{inset:72px calc(72px - 100%) 72px 72px}
+.sh39-b{inset:-72px -72px -72px 50%}.sh39-b>i{inset:72px 72px 72px calc(72px - 100%)}
 /* The light sits on the glass and under what is written on it, and is gone by the time it reaches its radius. */
-.sf>.light{overflow:hidden}
-.light>i{position:absolute;opacity:0;background:radial-gradient(circle closest-side,rgba(252,252,254,.09),rgba(252,252,254,.0315) 45%,rgba(252,252,254,0))}
+.light{overflow:hidden}
+.light>i{position:absolute;left:0;top:0;opacity:0;background:radial-gradient(circle closest-side,rgba(252,252,254,.09),rgba(252,252,254,.0315) 45%,rgba(252,252,254,0))}
 /* Without Advanced textures the tint is flat. It fades in over the glass until it covers it. The glass stays underneath:
    switching it off redraws the icons half a pixel away. */
-.sf>.plain{display:none;background:var(--GlassFill);opacity:calc(var(--a,1)*(1 - var(--tex,1)))}
-.flat .sf>.plain{display:block}
+.plain{display:none}
+.plain::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--GlassFill);opacity:calc(1 - var(--tex,1))}
+.flat .plain{display:block}
 .lit{position:absolute;inset:0;border-radius:inherit;clip-path:var(--sq,none);background:var(--TextPrimary);opacity:0;pointer-events:none}
 .lit.spot{background:radial-gradient(circle farthest-side,var(--TextPrimary),rgba(252,252,254,0))}
 
@@ -104,14 +122,15 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .hit{width:72px;height:72px;border-radius:50%}
 .round{display:grid;place-items:center;width:72px;height:72px;border-radius:50%}
 .round.acc>.fill{background:var(--Accent)}
-.round>.ic{opacity:var(--a,1);display:block}
+.round>.ic{display:block}
 .pill{width:177px;height:72px;border-radius:39px}
 .pill>.dot{position:absolute;left:0;top:9px;width:72px;height:54px;border-radius:39px;background:var(--TextSecondary);opacity:.1521;pointer-events:none}
 .pill>.tab{position:absolute;left:0;top:9px;width:72px;height:54px;border-radius:39px}
 .tab-skin{position:relative;display:grid;place-items:center;width:100%;height:100%;border-radius:39px}
 .tab-skin>.ico{grid-area:1/1}
 .menu{position:absolute;padding:12px 0;border-radius:24px;transform-origin:100% calc(100% + 15px);z-index:8;font-size:15px}
-.menu>button{display:block;width:100%;opacity:var(--a,1)}
+.opts>*{display:block;width:100%}
+.opts.soft{position:absolute;inset:12px 0;pointer-events:none}
 .opt{position:relative;display:flex;align-items:center;gap:6px;min-height:43px;padding:6px 24px;white-space:nowrap}
 .scrim{display:none;position:fixed;inset:0;z-index:19}
 
@@ -121,10 +140,9 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .edge.top{top:0;height:63px;--to:top}
 .edge.bottom{bottom:0;height:120px;--to:bottom}
 .edge>i{position:absolute;inset:0}
-.edge::after{content:"";position:absolute;inset:0;background:linear-gradient(to var(--to),rgba(1,1,1,0),#010101)}
-/* The layers of blur add up, so each one has to go sooner for the whole to fade evenly. */
+.edge>b{position:absolute;inset:0;background:linear-gradient(to var(--to),rgba(1,1,1,0),#010101)}
 .edge>i{opacity:calc(var(--tex,1)*var(--tex,1)*var(--tex,1))}
-.edge::after{opacity:var(--tex,1)}
+.edge>b{opacity:var(--tex,1)}
 .flat .edge::before{content:"";position:absolute;inset:0;opacity:calc(1 - var(--tex,1));background:linear-gradient(to var(--to),rgba(1,1,1,0),rgba(1,1,1,.32) 28%,rgba(1,1,1,.68) 50%,#010101 85%)}
 
 /* The demo */
@@ -150,8 +168,8 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .skylight{position:absolute;left:50%;top:0;width:432px;height:267px;margin-left:-216px;opacity:.63;pointer-events:none;transform-origin:50% 0;will-change:transform,opacity}
 .skylight::before{content:"";position:absolute;inset:-401px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1234' height='1069'%3E%3Cdefs%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop stop-color='%23251144' stop-opacity='.39'/%3E%3Cstop offset='0.5' stop-color='rgb(37,17,68)' stop-opacity='0.63'/%3E%3Cstop offset='0.625' stop-color='rgb(85,41,93)' stop-opacity='0.7225'/%3E%3Cstop offset='0.75' stop-color='rgb(122,60,112)' stop-opacity='0.815'/%3E%3Cstop offset='0.875' stop-color='rgb(151,75,127)' stop-opacity='0.9075'/%3E%3Cstop offset='1' stop-color='rgb(175,87,139)' stop-opacity='1'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x2='0' y2='1'%3E%3Cstop stop-opacity='.39'/%3E%3Cstop offset='1'/%3E%3C/linearGradient%3E%3Cfilter id='c' filterUnits='userSpaceOnUse' x='0' y='0' width='1234' height='1069' color-interpolation-filters='sRGB'%3E%3CfeGaussianBlur stdDeviation='133.5'/%3E%3C/filter%3E%3Cfilter id='d' filterUnits='userSpaceOnUse' x='0' y='0' width='1234' height='1069' color-interpolation-filters='sRGB'%3E%3CfeGaussianBlur stdDeviation='82.5'/%3E%3C/filter%3E%3C/defs%3E%3Cellipse cx='617' cy='534.5' rx='216' ry='133.5' fill='url(%23a)' filter='url(%23c)'/%3E%3Cellipse cx='617' cy='483.5' rx='133' ry='82.5' fill='url(%23b)' filter='url(%23d)'/%3E%3C/svg%3E")}
 .card{width:100%;padding:15px;border-radius:15px}
-.card.wake::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-2;opacity:calc(.24*var(--a,1));box-shadow:0 4px 24px var(--sky-base)}
-.card.wake::after{content:"";opacity:var(--a,1);position:absolute;inset:0;border-radius:inherit;clip-path:var(--sq,none);pointer-events:none;box-shadow:inset 0 2px 2px color-mix(in srgb,var(--sky-top) 9%,transparent),inset 0 -2px 2px color-mix(in srgb,var(--sky-base) 9%,transparent)}
+.card.wake::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-2;opacity:.24;box-shadow:0 4px 24px var(--sky-base)}
+.card.wake::after{content:"";position:absolute;inset:0;border-radius:inherit;clip-path:var(--sq,none);pointer-events:none;box-shadow:inset 0 2px 2px color-mix(in srgb,var(--sky-top) 9%,transparent),inset 0 -2px 2px color-mix(in srgb,var(--sky-base) 9%,transparent)}
 .card svg[viewBox^="0 0 315"]{display:block;overflow:visible}
 .info{display:flex;align-items:center;gap:6px;min-height:18px}
 .info+.info{margin-top:15px}
@@ -283,7 +301,8 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .desk .lede{font-size:1.5rem;line-height:1.35}
 .desk .tabs-slot{display:block;position:sticky;top:15px;z-index:13;width:max-content;margin-top:39px}
 /* Rows in Cyclo have corners of 15. The 6 around the tabs leaves 9 for the one inside. */
-.desk .site-pill{width:auto;height:54px;border-radius:15px;font-size:.9375rem}
+.desk .k1{overflow:visible}
+.desk .site-pill{--r:15px;width:auto;height:54px;border-radius:15px;font-size:.9375rem}
 .desk .strip{position:relative;padding:6px;height:54px}
 .desk .strip .dot{top:6px;height:42px;border-radius:9px;clip-path:var(--sq,none)}
 .desk .tab-text{height:42px;border-radius:9px}

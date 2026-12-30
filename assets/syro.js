@@ -33,6 +33,58 @@ function smoothPath(w,hh,R,sm=.6){const b=Math.min(w,hh)/2,r=Math.min(R,b),q=Mat
 const sizes=new ResizeObserver(es=>es.forEach(({target:e,borderBoxSize:[b]})=>{const w=b.inlineSize,hh=b.blockSize,r=parseFloat(getComputedStyle(e).borderTopLeftRadius);if(w&&hh)e.style.setProperty('--sq',r&&r<Math.min(w,hh)/2?`path("${smoothPath(w,hh,r)}")`:'none')}));
 function squircle(e){sizes.observe(e,{box:'border-box'});return e}
 
+/* Springs the browser can run by itself. A scene is one drawing that depends on a few springs. When one of them gets a new
+   target, the drawing is worked out ahead for every frame until all of them rest, and handed over as keyframes: from
+   then on no script runs, so a busy page can't make it stutter. Everything the drawing changes goes through css(), and
+   it has to set the same things every time. What the browser can't animate alone goes in `live`: once it rests, or on
+   every frame while `busy` says so. */
+let moment=null,tape=null;
+const n3=x=>Math.round(x*1000)/1000,now=()=>moment??performance.now();
+function css(e,k,v){if(!tape){if(k==='film')k='transform';if(e.style[k]!==v)e.style[k]=v;return}let m=tape.get(e);if(!m)tape.set(e,m={});(m[k]||(m[k]=[])).push(v)}
+class Glide{
+  constructor(scene,x,eps){this.scene=scene;this.X=this.target=x;this.V=0;this.eps=eps;this.t0=null;this.T=0}
+  /* The exact curve of a damped spring, so any moment can be asked for. */
+  at(t){if(t>=this.T)return[this.target,0];const[r,z]=this.s,w=2*Math.PI/r,A=this.X-this.target,V=this.V;
+    if(z>=1){const B=V+w*A,e=Math.exp(-w*t);return[this.target+(A+B*t)*e,(B-w*(A+B*t))*e]}
+    const d=w*Math.sqrt(1-z*z),B=(V+z*w*A)/d,e=Math.exp(-z*w*t),C=Math.cos(d*t),S=Math.sin(d*t);return[this.target+e*(A*C+B*S),e*((B*d-z*w*A)*C-(A*d+z*w*B)*S)]}
+  get moving(){return this.t0!=null}
+  get x(){return this.t0==null?this.X:this.at((now()-this.t0)/1000)[0]}
+  get v(){return this.t0==null?this.V:this.at((now()-this.t0)/1000)[1]}
+  hold(x,v){this.X=x;this.V=v;this.t0=null}
+  to(target,name,v,done){this.hold(this.x,v??this.v);this.target=target;this.s=SP[name];this.done=done;this.T=9;let t=0,rest=0;for(;t<4&&rest<3;t+=1/60){const[a,b]=this.at(t);rest=Math.abs(a-target)<this.eps&&Math.abs(b)<this.eps*10?rest+1:0}this.T=t;this.t0=performance.now();this.scene.plan();return this}
+  snap(x){this.hold(x,0);this.target=x;this.scene.follow()}
+  stop(){this.hold(this.x,0);this.scene.follow()}
+}
+class Scene{
+  constructor(draw,live,busy=()=>false){this.draw=draw;this.live=live;this.busy=busy;this.all=[];this.on=[];this.timer=0;this.due=false;this.byHand=false;this.f=()=>this.tick();this.g=()=>{if(!this.on.length||!this.live||!this.busy())return false;this.live()}}
+  spring(x,eps=.001){const g=new Glide(this,x,eps);this.all.push(g);return g}
+  plan(){if(!this.due){this.due=true;queueMicrotask(()=>{if(this.due){this.due=false;this.play()}})}}
+  clear(){clearTimeout(this.timer);this.on.forEach(a=>a.cancel());this.on=[]}
+  show(){this.draw();if(this.live)this.live()}
+  /* Something else it depends on changed, such as a width. */
+  refresh(){if(this.all.some(g=>g.moving))this.plan();else this.show()}
+  play(){const t0=performance.now(),run1=this.all.filter(g=>g.moving);this.byHand=false;live.delete(this.f);if(!run1.length){this.clear();return this.show()}
+    const T=Math.max(1,...run1.map(g=>g.t0+g.T*1000-t0)),at=[];for(let t=0;t<T;t+=t<150?1000/120:1000/60)at.push(t);at.push(T);
+    const rec=tape=new Map;try{at.forEach(t=>{moment=t0+t;this.draw()})}finally{tape=moment=null}
+    const old=this.on;this.on=[];const offset=at.map(t=>t/T);
+    rec.forEach((m,e)=>{let k,any=false;const f={offset};for(k in m){const a=m[k];if(k==='film')continue;if(k==='visibility'){e.style.visibility=a.every(v=>v==='hidden')?'hidden':'';continue}
+        e.style[k]=a[a.length-1];if(a.every(v=>v===a[0])||(e.idle&&e.idle()))continue;
+        /* The browser only blurs from script, so a blur must not hold back the rest. */
+        if(k==='filter'){const b=e.animate({filter:a,offset},{duration:T});b.startTime=t0;this.on.push(b)}else{f[k]=a;any=true}}
+      /* A film goes from pose to pose without sliding between them. */
+      if(m.film){const a=e.animate(m.film.map((v,i)=>({transform:v,offset:offset[i],easing:'step-end'})),{duration:T});a.startTime=t0;this.on.push(a);e.style.transform=m.film[m.film.length-1]}
+      if(any){const a=e.animate(f,{duration:T});a.startTime=t0;this.on.push(a)}});
+    old.forEach(a=>a.cancel());clearTimeout(this.timer);this.timer=setTimeout(()=>this.rest(),Math.max(0,Math.min(...run1.map(g=>g.t0+g.T*1000))-performance.now()));if(this.live&&this.busy())run(this.g)}
+  /* Springs that arrived; the others carry on. */
+  rest(){const t=performance.now()+1,dones=[];this.all.forEach(g=>{if(g.moving&&t>=g.t0+g.T*1000){g.hold(g.target,0);if(g.done)dones.push(g.done);g.done=null}});
+    if(!this.byHand){if(this.all.some(g=>g.moving))this.plan();else{this.clear();this.show()}}dones.forEach(d=>d())}
+  /* A finger is moving it: draw what it says now, and keep any other spring going next to it. */
+  follow(){this.due=false;this.clear();this.show();this.byHand=this.all.some(g=>g.moving);if(this.byHand)run(this.f)}
+  tick(){if(!this.byHand)return false;this.show();this.rest();if(!this.all.some(g=>g.moving))this.byHand=false;return this.byHand}
+}
+/* One spring with a drawing of its own. */
+const glide=(x,render,eps)=>{const sc=new Scene(()=>render(g.x)),g=sc.spring(x,eps);g.render=render;return g};
+
 /* Drags. The first handler that recognises a direction owns the finger. */
 const owner=new Map();
 function pan(el,o){let on=null;
@@ -47,9 +99,8 @@ function pan(el,o){let on=null;
 
 /* Gel (Pressable.kt): the button is the still touch area, `skin` is what gives way. */
 function press(btn,skin,ctx,o={}){const scale=o.scale||.96;let ox=.5,oy=.5,W=1,H=1,held=false;
-  const draw=()=>{const a=1-scale,sx=Math.min(a*W,8),sy=Math.min(a*H*1.25,5);skin.style.transformOrigin=`${ox*100}% ${oy*100}%`;skin.style.transform=gx.x||gy.x?`scale(${1-gx.x*sx/W},${1-gy.x*sy/H})`:'';if(o.icon)o.icon(gx.x)};
-  const gx=new Spring(0,draw),gy=new Spring(0,draw),lit=h('i','lit'),glow=new Spring(0,x=>{lit.style.opacity=clamp(x,0,1)*(small?.192:.12)});let small=false;skin.classList.add('skin');skin.append(lit);
-  const down=e=>{held=true;if(ctx.reduced){small=Math.max(skin.offsetWidth,skin.offsetHeight)<100;lit.classList.toggle('spot',small);return glow.to(1,'LightIn')}const r=btn.getBoundingClientRect();W=skin.offsetWidth;H=skin.offsetHeight;ox=oy=.5;if(e&&e.clientX!=null&&r.width){ox=.5+(clamp((e.clientX-r.left)/r.width,0,1)-.5)*.35;oy=.5+(clamp((e.clientY-r.top)/r.height,0,1)-.5)*.35}gx.to(1,'GelPressX');gy.to(1,'GelPressY')};
+  const gel=new Scene(()=>{const a=1-scale,sx=Math.min(a*W,8),sy=Math.min(a*H*1.25,5);css(skin,'transform',`scale(${n3(1-gx.x*sx/W)},${n3(1-gy.x*sy/H)})`);if(o.icon)o.icon(gx.x)}),gx=gel.spring(0),gy=gel.spring(0),lit=h('i','lit'),glow=glide(0,x=>css(lit,'opacity',n3(clamp(x,0,1)*(small?.192:.12))));let small=false;skin.classList.add('skin');skin.append(lit);
+  const down=e=>{held=true;if(ctx.reduced){small=Math.max(skin.offsetWidth,skin.offsetHeight)<100;lit.classList.toggle('spot',small);return glow.to(1,'LightIn')}const r=btn.getBoundingClientRect();W=skin.offsetWidth;H=skin.offsetHeight;ox=oy=.5;if(e&&e.clientX!=null&&r.width){ox=.5+(clamp((e.clientX-r.left)/r.width,0,1)-.5)*.35;oy=.5+(clamp((e.clientY-r.top)/r.height,0,1)-.5)*.35}skin.style.transformOrigin=`${ox*100}% ${oy*100}%`;gx.to(1,'GelPressX');gy.to(1,'GelPressY')};
   const up=()=>{if(!held)return;held=false;if(glow.x||glow.target){if(glow.x<.7)glow.to(1,'LightIn',null,()=>glow.to(0,'LightOut'));else glow.to(0,'LightOut')}if(gx.x||gx.target){gx.to(0,'GelReleaseX',Math.max(0,1-gx.x)*9);gy.to(0,'GelReleaseY',Math.max(0,1-gy.x)*9)}};
   btn.addEventListener('pointerdown',e=>{if(!e.button)down(e)});['pointerup','pointercancel','syro-drag'].forEach(n=>addEventListener(n,up));
   btn.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)down()});btn.addEventListener('keyup',up);btn.addEventListener('blur',up);
@@ -63,58 +114,75 @@ const LUM=/Chrom(e|ium)\//.test(navigator.userAgent);
 if(LUM){document.documentElement.classList.add('lum');const Y=[.3,.59,.11],m=[0,1,2].map(r=>[...[0,1,2].map(c=>(r===c)-Y[c]),0,16.1/255].join(' ')).join(' ')+' 0 0 0 1 0';
   document.body.append(s('svg',{width:0,height:0,'aria-hidden':'true',style:'position:absolute'},s('filter',{id:'smoked',x:0,y:0,width:'100%',height:'100%','color-interpolation-filters':'sRGB'},[0,1,2].map(()=>s('feColorMatrix',{values:m})))))}
 /* Falloff (ProgressiveBlur.kt): the blur grows evenly from nothing to its full strength at the edge of the screen. Each
-   layer blurs what the one before already blurred. Every layer more slows
-   scrolling down: three on a computer, two where a finger does the scrolling. With only two, the first has to be
-   there sooner or sharp text shows through it. */
+   layer blurs what the one before already blurred. */
 const EDGE=11.5;
-function Edge(top,cls=''){const N=matchMedia('(pointer:coarse)').matches?2:3,to=top?'top':'bottom';return h('div','edge '+to+' '+cls,Array.from({length:N},(_,i)=>{const e=h('i'),b='blur('+(EDGE/N*Math.sqrt(2*i+1)).toFixed(2)+'px)',from=100*i/N,m=`linear-gradient(to ${to},transparent,#000 ${N===2&&!i?25:(100/(N-i)).toFixed(2)}%)`;e.style.cssText=`${top?'bottom':'top'}:${from}%;-webkit-backdrop-filter:${b};backdrop-filter:${b};-webkit-mask-image:${m};mask-image:${m}`;return e}))}
+function Edge(top,cls=''){const N=5,to=top?'top':'bottom',blur=Array.from({length:N},(_,i)=>{const e=h('i'),b='blur('+(EDGE/N*Math.sqrt(2*i+1)).toFixed(2)+'px)',m=`linear-gradient(to ${to},transparent,#000 ${(100/(N-i)).toFixed(2)}%)`;e.style.cssText=`${top?'bottom':'top'}:${100*i/N}%;-webkit-backdrop-filter:${b};backdrop-filter:${b};-webkit-mask-image:${m};mask-image:${m}`;return e}),shade=h('b'),edge=h('div','edge '+to+' '+cls,[...blur,shade]);
+  /* The layers of blur add up, so each one has to go sooner for the whole to fade evenly. */
+  edge.fade=a=>{blur.forEach(e=>css(e,'opacity',n3(a*a*a)));css(shade,'opacity',n3(a))};return edge}
 
-/* Surfaces. Each layer carries its own opacity (--a): fading the parent would switch the blur off. */
-function surface(el,o,ctx){el.classList.add('sf');const add=c=>el.prepend(h('i','l '+c));if(o.rim)add('rim');if(o.blur||o.veil)add('plain');if(o.veil)add('veil');if(!o.veil)add('fill');if(o.blur)add('bd');if(o.shadow)add('sh'+o.shadow);if(o.r){el.style.borderRadius=o.r+'px';squircle(el)}if(o.light)light(el,ctx,o.light);return el}
-function light(el,ctx,strength){const dot=h('i'),wrap=h('i','l light',dot);el.append(wrap);let R=120;
-  const draw=()=>{dot.style.cssText=`width:${2*R}px;height:${2*R}px;left:${x.x-R}px;top:${y.x-R}px;opacity:${clamp(a.x,0,1)*strength}`},x=new Spring(0,draw,.1),y=new Spring(0,draw,.1),a=new Spring(0,draw);
+/* Surfaces. Each layer has its own opacity (fade): fading the parent would switch the blur off.
+   With `pinch`, the shape can get narrower and keep its round ends. A browser can't animate a width alone, so the left end
+   is a clip that slides in and the right end is the glass itself sliding back under it. The shadow and the rim are drawn
+   in two halves that move with their own end. */
+function surface(el,o,ctx){el.classList.add('sf');const lay=c=>h('i','l '+c),all=[],slide=[],half=(c,side)=>{const i=h('i',c);slide.push([i,side==='a'?1:-1]);const e=h('i','half '+c+'-'+side,i);all.push(e);return e},one=c=>{const e=lay(c);all.push(e);return e};
+  const glass=()=>[...(o.blur?[one('bd')]:[]),...(o.veil?[one('veil')]:o.blur&&LUM?[]:[one('fill')]),...(o.blur||o.veil?[one('plain')]:[])];
+  if(o.pinch){const inner=h('i','k2',glass()),clip=h('i','k1',inner);slide.push([clip,1],[inner,-2]);el.prepend(half('sh39','a'),half('sh39','b'),clip,half('rim','a'),half('rim','b'));el.pinch=d=>slide.forEach(([e,k])=>css(e,'transform',`translateX(${n3(d*k)}px)`))}
+  else el.prepend(...(o.shadow?[one('sh'+o.shadow)]:[]),...glass(),...(o.rim?[one('rim')]:[]));
+  if(o.r){el.style.borderRadius=o.r+'px';squircle(el)}if(o.light)all.push(light(el,ctx,o.light,o.pinch&&el.querySelector('.k2')));const plain=all.find(e=>e.classList.contains('plain'));if(plain)plain.idle=()=>ctx.textures;el.fade=a=>{a=n3(a);all.forEach(e=>css(e,'opacity',a))};return el}
+function light(el,ctx,strength,into){const dot=h('i'),wrap=h('i','l light',dot);(into||el).append(wrap);let R=120;
+  const sc=new Scene(()=>{css(dot,'transform',`translate(${n3(x.x-R)}px,${n3(y.x-R)}px)`);css(dot,'opacity',n3(clamp(a.x,0,1)*strength))}),x=sc.spring(0,.1),y=sc.spring(0,.1),a=sc.spring(0);
   const at=e=>{const r=el.getBoundingClientRect(),k=el.offsetWidth/(r.width||1);return[(e.clientX-r.left)*k,(e.clientY-r.top)*k]};let id=null;
-  el.addEventListener('pointerdown',e=>{id=e.pointerId;const p=at(e);R=Math.max(120,.9*Math.min(el.offsetWidth,el.offsetHeight));x.snap(p[0]);y.snap(p[1]);a.to(1,'LightIn')});
+  el.addEventListener('pointerdown',e=>{id=e.pointerId;const p=at(e);R=Math.max(120,.9*Math.min(el.offsetWidth,el.offsetHeight));dot.style.width=dot.style.height=2*R+'px';x.snap(p[0]);y.snap(p[1]);a.to(1,'LightIn')});
   addEventListener('pointermove',e=>{if(e.pointerId!==id||ctx.reduced)return;const p=at(e);x.to(p[0],'LightFollow');y.to(p[1],'LightFollow')});
-  ['pointerup','pointercancel'].forEach(n=>addEventListener(n,e=>{if(e.pointerId===id){id=null;a.to(0,'LightOut')}}))}
+  ['pointerup','pointercancel'].forEach(n=>addEventListener(n,e=>{if(e.pointerId===id){id=null;a.to(0,'LightOut')}}));return wrap}
 
+/* An icon that changes shape is a strip of film: every pose is drawn once, one under the other, and the strip moves
+   behind a window of 24. Drawing the shape again on each frame kept the whole page busy. */
+const POSES=32;
+function film(pose,paint){const strip=s('svg',{width:24,height:24*POSES,viewBox:`0 0 24 ${24*POSES}`},Array.from({length:POSES},(_,i)=>s('path',{d:pose(i/(POSES-1)),transform:`translate(0 ${24*i})`,...paint}))),e=h('span','film',strip,{'aria-hidden':'true'});e.set=t=>css(strip,'film',`translateY(${-24*Math.round(clamp(t,0,1)*(POSES-1))}px)`);return e}
 /* Icons that become other icons (MorphIcon.kt): three strokes, 2.65 wide, on a grid of 24. */
 const GLYPH={Plus:[12,18.16,12,5.84,12,12,5.84,12,12,12,18.16,12],Close:[6.4,6.4,17.6,17.6,12,12,6.4,17.6,12,12,17.6,6.4]};
-function strokes(){const p=s('path',{fill:'none',stroke:'var(--TextPrimary)','stroke-width':2.65,'stroke-linecap':'round'}),e=s('svg',{class:'ico',width:24,height:24,viewBox:'0 0 24 24','aria-hidden':'true'},p);
-  let was;e.set=a=>{let d='';for(let i=0;i<12;i+=2)d+=(i%4?'L':'M')+a[i].toFixed(3)+' '+a[i+1].toFixed(3);if(d!==was)p.setAttribute('d',was=d)};e.mix=(a,b,t)=>e.set(a.map((v,i)=>lerp(v,b[i],t)));return e}
+const lines=a=>{let d='';for(let i=0;i<12;i+=2)d+=(i%4?'L':'M')+a[i].toFixed(3)+' '+a[i+1].toFixed(3);return d};
+const strokes=shape=>film(t=>lines(shape(t)),{fill:'none',stroke:'var(--TextPrimary)','stroke-width':2.65,'stroke-linecap':'round'});
 function plusToClose(t){const g=t*Math.PI/4,len=lerp(1,7.92/6.16,t),c=Math.cos(g)*len,n=Math.sin(g)*len,P=GLYPH.Plus,o=[];for(let i=0;i<12;i+=2){const x=P[i]-12,y=P[i+1]-12;o.push(12+x*c-y*n,12+x*n+y*c)}return o}
 /* The gear turning into an X (GearMorph.kt): one outline of 180 points around the same centre. */
-function GearIcon(){const N=180,gear=D.gear,path=s('path',{fill:'var(--TextPrimary)','fill-rule':'evenodd'}),e=s('svg',{class:'ico',width:24,height:24,viewBox:'0 0 24 24','aria-hidden':'true'},path);
+function GearIcon(){const N=180,gear=D.gear;
   const arm=f=>{const c=Math.abs(Math.cos(f)),n=Math.abs(Math.sin(f)),side=n<1e-4?1e9:1.325/n;return side*c<=7.92?side:7.92*c+Math.sqrt(Math.max(0,1.325*1.325-7.92*7.92*n*n))},cross=a=>Math.max(arm(a-Math.PI/4),arm(a+Math.PI/4));
-  let was;e.set=t=>{if(t===was)return;was=t;let d='';for(let i=0;i<N;i++){const a=i*2*Math.PI/N,f=(i-t*N/4+2*N)%N,k=Math.floor(f),r=lerp(lerp(gear[k],gear[(k+1)%N],f-k),cross(a),t);d+=(i?'L':'M')+(12+r*Math.cos(a)).toFixed(2)+' '+(12+r*Math.sin(a)).toFixed(2)}d+='Z';const o=3.5*(1-smooth(t,0,.45));if(o>.05)d+=`M${12-o} 12a${o} ${o} 0 1 0 ${2*o} 0a${o} ${o} 0 1 0 ${-2*o} 0Z`;path.setAttribute('d',d)};e.set(0);return e}
+  return film(t=>{let d='';for(let i=0;i<N;i++){const a=i*2*Math.PI/N,f=(i-t*N/4+2*N)%N,k=Math.floor(f),r=lerp(lerp(gear[k],gear[(k+1)%N],f-k),cross(a),t);d+=(i?'L':'M')+(12+r*Math.cos(a)).toFixed(2)+' '+(12+r*Math.sin(a)).toFixed(2)}d+='Z';const o=3.5*(1-smooth(t,0,.45));if(o>.05)d+=`M${12-o} 12a${o} ${o} 0 1 0 ${2*o} 0a${o} ${o} 0 1 0 ${-2*o} 0Z`;return d},{fill:'var(--TextPrimary)','fill-rule':'evenodd'})}
 
 /* A round button, 72 (CycloRoundButton). */
-function Round(ctx,o){const skin=h('span','round'),b=h('button','hit',skin,{'aria-label':o.label});surface(skin,o.accent?{shadow:39}:{blur:39,rim:true,shadow:39,light:.8},ctx);if(o.accent)skin.classList.add('acc');const i=h('span','ic',o.icon);skin.append(i);press(b,skin,ctx,{scale:.88,click:o.click,icon:p=>o.press&&!ctx.reduced&&o.press(i,p)});b.skin=skin;return b}
+function Round(ctx,o){const skin=h('span','round'),b=h('button','hit',skin,{'aria-label':o.label});surface(skin,o.accent?{shadow:39}:{blur:39,rim:true,shadow:39,light:.8},ctx);if(o.accent)skin.classList.add('acc');const i=h('span','ic',o.icon);skin.append(i);b.fade=a=>{skin.fade(a);css(i,'opacity',n3(a))};press(b,skin,ctx,{scale:.88,click:o.click,icon:p=>o.press&&!ctx.reduced&&o.press(i,p)});b.skin=skin;return b}
 
 /* The row at the bottom (MainChrome.kt and CoverChrome.kt).
-   state: page 0 Feed..1 Saved · cover 0 row..1 open screen · hidden 0..1 Clear View */
-function BottomRow(ctx,o){const gear=GearIcon(),plus=strokes();
-  let st={page:0,cover:0,hidden:0,width:393},open=false;
-  const lead=Round(ctx,{label:T('main_settings'),icon:gear,click:()=>open?o.close():o.settings(),press:(i,p)=>{const x=smooth(st.cover,0,.7);i.style.transform=`rotate(${22*p*(1-x)}deg) scale(${1-.14*p*x})`}}),trail=Round(ctx,{label:T('main_add_routine'),icon:plus,accent:true,click:o.add,press:(i,p)=>{i.style.transform=`scale(${1-.14*p})`}});
+   state: page 0 Feed..1 Saved · cover 0 row..1 open screen · hidden 0..1 Clear View. A scene gives it as getters. */
+function BottomRow(ctx,o){const gear=GearIcon(),plus=strokes(plusToClose);
+  let st=o.state||{page:0,cover:0,hidden:0,width:393},open=false;
+  const lead=Round(ctx,{label:T('main_settings'),icon:gear,click:()=>open?o.close():o.settings(),press:(i,p)=>{const x=smooth(st.cover,0,.7);css(i,'transform',`rotate(${n3(22*p*(1-x))}deg) scale(${n3(1-.14*p*x)})`)}}),trail=Round(ctx,{label:T('main_add_routine'),icon:plus,accent:true,click:o.add,press:(i,p)=>css(i,'transform',`scale(${n3(1-.14*p)})`)});
   const dots=[h('i','dot'),h('i','dot')],tabs=['Home','Bookmark'].map((n,i)=>{const on=icon(n,24),skin=h('span','tab-skin',[icon(n,24,'var(--TextSecondary)'),on]),b=h('button','tab',skin,{role:'tab','aria-label':T(i?'main_tab_saved':'main_tab_feed')});press(b,skin,ctx,{scale:.88,click:()=>o.page(i)});b.on=on;return b});
-  const pill=surface(h('div','pill',[...dots,...tabs],{role:'tablist','aria-label':'Pages'}),{blur:39,rim:true,shadow:39,light:.8},ctx),row=h('div','row',[lead,pill,trail]);
+  const pill=surface(h('div','pill',[...dots,...tabs],{role:'tablist','aria-label':'Pages'}),{blur:39,rim:true,shadow:39,light:.8,pinch:true},ctx),row=h('div','row',[lead,pill,trail]);
   tabs.forEach((b,i)=>b.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const n=e.key==='ArrowRight'?1:0;o.page(n);tabs[n].focus()}}));
   function draw(){const k=clamp((st.width-48)/345,.5,1),R=ctx.reduced;let c=clamp(st.cover,0,1),blink=1;if(R){blink=Math.abs(2*c-1);c=c<.5?0:1}
     const show=(1-clamp(st.hidden,0,1))*blink,size=lerp(k,1,c),lx=lerp(-136.5*k,0,c),tx=lerp(136.5*k,0,c),bar=177*k,btn=72*k,w=clamp(tx-lx-(273*k-bar),0,bar),fold=clamp((bar-w)/(bar-btn),0,1),sq=clamp(w/btn,0,1);
-    const put=(e,x,sc,a,y=0)=>{e.style.transform=`translate(-50%,0) translate(${x}px,${y}px) scale(${sc})`;e.style.setProperty('--a',a*show);e.style.visibility=a*blink>.01?'':'hidden'};
+    const put=(e,x,sc,a,y=0)=>{css(e,'transform',`translate(-50%,0) translate(${n3(x)}px,${n3(y)}px) scale(${n3(sc)})`);e.fade(a*show);css(e,'visibility',a*blink>.01?'':'hidden')};
     put(trail,tx,size*lerp(1,.7,smooth(c,.6,1)),1-smooth(c,.88,.98));put(lead,lx,size,1);put(pill,(lx+tx)/2,k*sq,Math.min(1,sq*4),-36*k*(1-sq));
-    const pw=lerp(177,72,fold),p=clamp(st.page,0,1),fa=1-smooth(fold,.1,.7),b=Math.sin(Math.PI*p);pill.style.width=pw+'px';
-    dots.forEach((d,i)=>{d.style.opacity=R?.1521*(1-Math.abs(p-i))*show:i?0:.1521*fa*show;d.style.transform=R?`translateX(${9+87*i}px)`:`translateX(${lerp((pw-177)/2+9+87*p,(pw-72)/2,fold)}px) scale(${1+.22*b},${1-.08*b})`});
-    tabs.forEach((t,i)=>{t.style.transform=`translateX(${(pw-177)/2+9+87*i+87*(.5-i)*fold}px) scale(${1-.4*fold})`;t.style.opacity=fa*show;t.on.style.opacity=clamp(1-Math.abs(st.page-i),0,1);const sel=Math.round(p)===i;if(t.sel!==sel)t.setAttribute('aria-selected',t.sel=sel);const n=sel&&!open?0:-1;if(t.tabIndex!==n)t.tabIndex=n});
-    gear.set(smooth(c,0,.7));plus.set(plusToClose(R?0:c))}
-  row.set=n=>{Object.assign(st,n);draw()};row.state=st;
-  row.setOpen=v=>{open=v;lead.setAttribute('aria-label',v?T('sleep_prompt_close'):T('main_settings'));pill.inert=trail.inert=v;draw()};
-  Object.assign(row,{lead,trail,pill,tabs});draw();return row}
+    const p=clamp(st.page,0,1),fa=1-smooth(fold,.1,.7),b=Math.sin(Math.PI*p);pill.pinch(52.5*fold);
+    dots.forEach((d,i)=>{css(d,'opacity',n3(R?.1521*(1-Math.abs(p-i))*show:i?0:.1521*fa*show));css(d,'transform',R?`translateX(${9+87*i}px) scale(1,1)`:`translateX(${n3(lerp(9+87*p,52.5,fold))}px) scale(${n3(1+.22*b)},${n3(1-.08*b)})`)});
+    tabs.forEach((t,i)=>{css(t,'transform',`translateX(${n3(9+87*i+87*(.5-i)*fold)}px) scale(${n3(1-.4*fold)})`);css(t,'opacity',n3(fa*show));css(t.on,'opacity',n3(clamp(1-Math.abs(st.page-i),0,1)))});
+    gear.set(smooth(c,0,.7));plus.set(R?0:c)}
+  /* What a screen reader hears. */
+  function live(){const p=Math.round(clamp(st.page,0,1));tabs.forEach((t,i)=>{const sel=p===i;if(t.sel!==sel)t.setAttribute('aria-selected',t.sel=sel);const n=sel&&!open?0:-1;if(t.tabIndex!==n)t.tabIndex=n})}
+  row.set=n=>{Object.assign(st,n);draw();live()};row.draw=draw;row.live=live;
+  row.setOpen=v=>{open=v;lead.setAttribute('aria-label',v?T('sleep_prompt_close'):T('main_settings'));pill.inert=trail.inert=v;live()};
+  Object.assign(row,{lead,trail,pill,tabs});if(!o.state){draw();live()}return row}
 
-/* A menu that pours out of the button under it. */
-function Menu(ctx,items,pick){const btns=items.map((t,i)=>{const skin=h('span','opt',t),b=h('button','',skin);press(b,skin,ctx,{scale:.97,click:()=>pick(i)});return b}),m=surface(h('div','menu',btns,{role:'group'}),{blur:39,rim:true,shadow:24,r:24,light:1},ctx);
-  const draw=()=>{const a=clamp(w.x,0,1);m.style.setProperty('--a',smooth(a,0,.5));m.style.visibility=a>.001?'':'hidden';m.style.transform=ctx.reduced?'':`scale(${lerp(.72,1,w.x)},${lerp(.64,1,t.x)})`;const f=!ctx.reduced&&a<.995?`blur(${3*(1-a)}px)`:'';btns.forEach(b=>{b.style.filter=f})},w=new Spring(0,draw),t=new Spring(0,draw);
-  m.inert=true;m.open=()=>{m.inert=false;m.style.visibility='';w.to(1,ctx.reduced?'Gentle':'Enter');t.to(1,ctx.reduced?'Gentle':'MenuPour')};m.close=()=>{m.inert=true;w.to(0,ctx.reduced?'Gentle':'Exit');t.to(0,ctx.reduced?'Gentle':'MenuRetract')};m.btns=btns;draw();return m}
+/* A menu that pours out of the button under it. Its words come into focus as it opens. The browser can't animate a blur
+   without script, so the list is there at eight strengths and one is shown at a time. */
+const FOCUS=8;
+function Menu(ctx,items,pick,tick){const btns=items.map((t,i)=>{const skin=h('span','opt',[t,...(tick?[icon('MenuCheck',15,'var(--TextSecondary)')]:[])]),b=h('button','',skin);press(b,skin,ctx,{scale:.97,click:()=>pick(i)});return b}),list=h('div','opts',btns),soft=Array.from({length:FOCUS-1},(_,i)=>h('div','opts soft',items.map((_,k)=>h('div','',btns[k].firstChild.cloneNode(true))),{'aria-hidden':'true',style:`filter:blur(${3*(i+1)/(FOCUS-1)}px)`})),
+    m=surface(h('div','menu',[list,...soft],{role:'group'}),{blur:39,rim:true,shadow:24,r:24,light:1},ctx);
+  const sc=new Scene(()=>{const a=clamp(w.x,0,1),o=n3(smooth(a,0,.5)),on=ctx.reduced?0:Math.ceil((1-a)*(FOCUS-1)-.02);m.fade(o);css(m,'visibility',a>.001?'':'hidden');css(m,'transform',ctx.reduced?'scale(1,1)':`scale(${n3(lerp(.72,1,w.x))},${n3(lerp(.64,1,t.x))})`);[list,...soft].forEach((e,i)=>css(e,'opacity',i===on?o:0))}),w=sc.spring(0),t=sc.spring(0);
+  m.mark=n=>[list,...soft].forEach(l=>[...l.children].forEach((b,i)=>{if(i===n)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')}));
+  m.inert=true;m.open=()=>{m.inert=false;w.to(1,ctx.reduced?'Gentle':'Enter');t.to(1,ctx.reduced?'Gentle':'MenuPour')};m.close=()=>{m.inert=true;w.to(0,ctx.reduced?'Gentle':'Exit');t.to(0,ctx.reduced?'Gentle':'MenuRetract')};m.btns=btns;sc.show();return m}
 
 /* The mood scale, from best (0) to worst (4). A value between two levels gets the colour between them. */
 const MOOD=['MoodViolet','MoodBlue','MoodOkay','MoodSky','MoodMint'],FACE=['Mood','SentimentSatisfied','SentimentNeutral','SentimentDissatisfied','SentimentDissatisfied'];
@@ -148,16 +216,16 @@ function MoodChart(ctx,o){const v=s('svg',{viewBox:'0 0 315 93',width:'100%',rol
 /* Text that rolls when it changes (RollingText): the new one comes down from above. */
 function RollingText(ctx,text,cls=''){const e=h('span','roll '+cls,h('span','',text));let now=text;
   e.show=t=>{if(t===now)return;now=t;while(e.children.length>1)e.firstChild.remove();const old=e.firstChild,nu=h('span','',t);old.setAttribute('aria-hidden','true');e.append(nu);
-    const set=(g,away,y,fade)=>{g.style.opacity=clamp(1-away*fade,0,1);if(!ctx.reduced){g.style.transform=away?`translateY(${y*.7*1.252}em) scale(${1-.18*away})`:'';g.style.filter=away>.01?`blur(${3*away}px)`:''}};
-    const sp=new Spring(0,x=>{const a=clamp(x,0,1);set(old,a,x,1.6);set(nu,1-a,x-1,1)});sp.render(0);sp.to(1,'Snappy',null,()=>old.remove())};return e}
+    const set=(g,away,y,fade)=>{css(g,'opacity',n3(clamp(1-away*fade,0,1)));if(!ctx.reduced){css(g,'transform',`translateY(${n3(y*.7*1.252)}em) scale(${n3(1-.18*away)})`);css(g,'filter',`blur(${n3(3*away)}px)`)}};
+    const sp=glide(0,x=>{const a=clamp(x,0,1);set(old,a,x,1.6);set(nu,1-a,x-1,1)});sp.render(0);sp.to(1,'Snappy',null,()=>{old.remove();nu.style.transform=nu.style.filter=''})};return e}
 /* A number whose digits roll one by one (RollingNumber.kt): only the ones that change, from the right, 40 ms apart. A
    digit that appears or goes opens or closes its own space. */
 function RollingNumber(ctx,value){const e=h('span','num',null,{'aria-hidden':'true'}),places=[];
-  const glyph=(p,c,from)=>{const g={c,el:h('span','',c)};g.sp=new Spring(from,x=>{const a=clamp(Math.abs(x),0,1),k=g.el.style;k.opacity=clamp(1-a*1.3,0,1);k.transform=ctx.reduced||!x?'':`translateY(${x*.7*1.252}em) scale(${1-.18*a})`;k.filter=ctx.reduced||a<.01?'':`blur(${3*a}px)`});g.sp.render(from);p.el.append(g.el);return g};
+  const glyph=(p,c,from)=>{const g={c,el:h('span','',c)};g.sp=glide(from,x=>{const a=clamp(Math.abs(x),0,1);css(g.el,'opacity',n3(clamp(1-a*1.3,0,1)));css(g.el,'transform',ctx.reduced?'none':`translateY(${n3(x*.7*1.252)}em) scale(${n3(1-.18*a)})`);css(g.el,'filter',ctx.reduced?'none':`blur(${n3(3*a)}px)`)});g.sp.render(from);p.el.append(g.el);return g};
   const add=c=>{const p={el:h('i'),on:null,timer:0};p.w=new Spring(c==null?0:1,x=>{p.el.style.width=x===1?'':Math.max(0,x)*wide()+'px'});if(c!=null)p.on=glyph(p,c,0);else p.w.render(0);e.prepend(p.el);places.push(p);return p},wide=()=>parseFloat(getComputedStyle(places[0].el.lastChild).width)||9;
   [...String(value)].reverse().forEach(add);
   e.show=n=>{const dir=Math.sign(n-value);if(!dir)return;value=n;const digits=[...String(n)].reverse();while(places.length<digits.length)add(null);let order=0;
-    places.forEach((p,i)=>{const want=digits[i];clearTimeout(p.timer);if(p.on?.c===want)return;const turn=()=>{const old=p.on;if(old)old.sp.to(-dir,'Snappy',null,()=>old.el.remove());p.on=want==null?null:glyph(p,want,dir);if(p.on)p.on.sp.to(0,'Snappy');p.w.to(want==null?0:1,ctx.reduced?'Gentle':'Reflow')},wait=ctx.reduced?0:order++*40;if(wait)p.timer=setTimeout(turn,wait);else turn()})};return e}
+    places.forEach((p,i)=>{const want=digits[i];clearTimeout(p.timer);if(p.on?.c===want)return;const turn=()=>{const old=p.on;if(old)old.sp.to(-dir,'Snappy',null,()=>old.el.remove());p.on=want==null?null:glyph(p,want,dir);if(p.on){const k=p.on.el.style;p.on.sp.to(0,'Snappy',null,()=>{k.transform=k.filter=''})}p.w.to(want==null?0:1,ctx.reduced?'Gentle':'Reflow')},wait=ctx.reduced?0:order++*40;if(wait)p.timer=setTimeout(turn,wait);else turn()})};return e}
 
 const clock=m=>`${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
 /* The wake time and the six times to go to bed for it, one per sleep cycle (WakeTimeCard). */
@@ -167,7 +235,7 @@ function WakeCard(ctx,sky,graph,o){const bed=k=>clock(o.wake-90*(6-k)-o.latency+
   c.set=n=>{plan.hidden=n.wake==null;c.classList.toggle('wake',n.wake!=null);if(n.wake==null)return;o=n;wake.textContent=clock(o.wake);hours.forEach((e,k)=>e.t.show(bed(k)))};return c}
 /* Caffeine and water: an icon and a face, then the amount between two buttons that repeat while held (MeterCard). */
 function MeterCard(ctx,o,graph){const f=Face(ctx,o.level),num=RollingNumber(ctx,o.value),say=h('span','sr',o.spoken,{role:'status'}),max=o.max;
-  const button=(ic,label,d)=>{const i=icon(ic,15),skin=squircle(h('span','step',i)),b=h('button','hit33',skin,{'aria-label':label}),fade=new Spring(1,x=>{i.style.opacity=x});let timer=0,held=false;
+  const button=(ic,label,d)=>{const i=icon(ic,15),skin=squircle(h('span','step',i)),b=h('button','hit33',skin,{'aria-label':label}),fade=glide(1,x=>css(i,'opacity',n3(x)));let timer=0,held=false;
     const again=n=>{held=true;step(d);timer=setTimeout(again,clamp(300-Math.max(0,n-3)*30,120,300),n+1)},stop=()=>{clearTimeout(timer);timer=0;setTimeout(()=>{held=false})};
     press(b,skin,ctx,{scale:.88,click:()=>{if(!held)step(d)}});b.addEventListener('pointerdown',e=>{if(!e.button)timer=setTimeout(again,400,0)});['pointerup','pointercancel','syro-drag'].forEach(n=>addEventListener(n,()=>{if(timer)stop()}));b.addEventListener('contextmenu',e=>e.preventDefault());
     b.dim=v=>{b.setAttribute('aria-disabled',v);fade.to(v?.39:1,change(ctx))};return b};
@@ -177,7 +245,7 @@ function MeterCard(ctx,o,graph){const f=Face(ctx,o.level),num=RollingNumber(ctx,
 /* What might affect the night (SleepFactorsCard). The label thickens as it is chosen: both weights sit on the same spot,
    spaced to the same width, and one fades into the other. */
 function FactorsCard(ctx,names){return card(ctx,names.map(name=>{const thin=h('span','',name),bold=h('b','',name,{'aria-hidden':'true'}),tick=icon('SmallCheck',15),ring=h('i','ring'),skin=squircle(h('span','factor',[ring,h('span','weigh',[thin,bold]),tick])),b=h('button','nav-hit',skin,{role:'checkbox','aria-checked':'false'});let on=false;
-    const draw=()=>{const c=clamp(t.x,0,1),mid=c>0&&c<1;ring.style.opacity=tick.style.opacity=c;/* The thin one stays underneath until the end, or the text would dim halfway. */thin.style.opacity=ctx.reduced?1-c:c<1?1:0;bold.style.opacity=c;thin.style.letterSpacing=bold.style.letterSpacing='';if(mid&&!ctx.reduced){const w=thin.offsetWidth,W=bold.offsetWidth;thin.style.letterSpacing=(W-w)*c/name.length+'px';bold.style.letterSpacing=(w-W)*(1-c)/name.length+'px'}},t=new Spring(0,draw),grow=new Spring(.6,x=>{tick.style.transform=ctx.reduced?'':`scale(${x})`});draw();grow.render(.6);
+    const draw=()=>{const c=clamp(t.x,0,1),mid=c>0&&c<1;ring.style.opacity=tick.style.opacity=c;/* The thin one stays underneath until the end, or the text would dim halfway. */thin.style.opacity=ctx.reduced?1-c:c<1?1:0;bold.style.opacity=c;thin.style.letterSpacing=bold.style.letterSpacing='';if(mid&&!ctx.reduced){const w=thin.offsetWidth,W=bold.offsetWidth;thin.style.letterSpacing=(W-w)*c/name.length+'px';bold.style.letterSpacing=(w-W)*(1-c)/name.length+'px'}},t=new Spring(0,draw),grow=glide(.6,x=>css(tick,'transform',ctx.reduced?'scale(1)':`scale(${n3(x)})`));draw();grow.render(.6);
     return press(b,skin,ctx,{click:()=>{on=!on;b.setAttribute('aria-checked',on);t.to(on?1:0,'Gentle');grow.to(on?1:.6,on?'Enter':'Exit')}})}),'stack')}
 function MoodCard(ctx,o,graph){const names=[1,2,3,4,5].map(i=>T('feed_feeling_level_'+i)),f=Face(ctx,o.level),fc=h('span','m-face',f),ball=h('i','ball'),bar=h('div','meter',[0,1,2,3,4].map(i=>{const d=h('i','pt');d.style.left=`calc(11.5px + (100% - 23px)*${i/4})`;return d}).concat(ball),{role:'slider',tabindex:'0','aria-label':T('feed_feeling_meter'),'aria-valuemin':1,'aria-valuemax':5});
   let k=4-o.level;const say=()=>{bar.setAttribute('aria-valuenow',k+1);bar.setAttribute('aria-valuetext',names[4-k])},pickd=n=>{if(n===k)return;k=n;say();f.react(4-k);o.change(4-k)},track=()=>Math.max(1,bar.offsetWidth-23);
@@ -205,17 +273,17 @@ const searchBox=ctx=>{const e=card(ctx,[h('span','grow sub',T('saved_search_plac
 function navRow(ctx,label,color,ic,o={}){const skin=h('span','nav',[h('span','disc',icon(ic,16),{style:'background:'+color}),h('span','grow',label)]),e=h(o.href?'a':'button','nav-hit',skin,o.href?{href:o.href}:{});surface(skin,{veil:true,r:15},ctx);return o.click||o.href?press(e,skin,ctx,{click:o.click}):quiet(e)}
 
 /* Scrolling as in the app (CycloScroll.kt): 0.998 per ms, resistance 0.55 past the ends. */
-function Scroller(view,inner){let y=0,v=0,max=0,rolling=false;const size=()=>{max=Math.max(0,inner.offsetHeight-view.offsetHeight);if(!rolling&&!back.moving)set(clamp(y,0,max))},set=n=>{y=n;inner.style.transform=`translateY(${-n}px)`},back=new Spring(0,set,.1);new ResizeObserver(size).observe(inner);new ResizeObserver(size).observe(view);
-  const roll=dt=>{if(!rolling)return false;const d=Math.pow(.998,dt*1000);y+=v*(d-1)/(Math.log(.998)*1000);v*=d;if(y<0||y>max){rolling=false;back.x=y;back.to(clamp(y,0,max),'Bounce',v);return false}set(y);if(Math.abs(v)<20){rolling=false;return false}};let raw=0;
-  return{get y(){return y},get max(){return max},
+function Scroller(view,inner){let y=0,v=0,max=0,rolling=false;const size=()=>{max=Math.max(0,inner.offsetHeight-view.offsetHeight);if(!rolling&&!back.moving)set(clamp(y,0,max))},set=n=>{y=n;inner.style.transform=`translateY(${-n}px)`},back=glide(0,n=>css(inner,'transform',`translateY(${n3(-n)}px)`),.1),grab=()=>{if(back.moving){y=back.x;back.stop()}},go=(n,v)=>{const x=back.moving?back.x:y;back.hold(x,v??back.v);y=n;back.to(n,'Bounce')};new ResizeObserver(size).observe(inner);new ResizeObserver(size).observe(view);
+  const roll=dt=>{if(!rolling)return false;const d=Math.pow(.998,dt*1000);y+=v*(d-1)/(Math.log(.998)*1000);v*=d;if(y<0||y>max){rolling=false;go(clamp(y,0,max),v);return false}set(y);if(Math.abs(v)<20){rolling=false;return false}};let raw=0;
+  return{get y(){return back.moving?back.x:y},get max(){return max},
     /* Returns true when the touch only stopped a fast page. */
-    hold(){const fast=(rolling&&Math.abs(v)>300)||(back.moving&&Math.abs(back.v)>300);rolling=false;back.stop();return fast},
-    start(){rolling=false;back.stop();const e=clamp(y,0,max),H=view.offsetHeight,o=Math.abs(y-e)/H;raw=e+Math.sign(y-e)*(o?(1/(1-o)-1)/.55*H:0)},
+    hold(){const fast=(rolling&&Math.abs(v)>300)||(back.moving&&Math.abs(back.v)>300);rolling=false;grab();return fast},
+    start(){rolling=false;grab();const e=clamp(y,0,max),H=view.offsetHeight,o=Math.abs(y-e)/H;raw=e+Math.sign(y-e)*(o?(1/(1-o)-1)/.55*H:0)},
     move(d){const n=raw-d,e=clamp(n,0,max);set(e+rubber(n-e,view.offsetHeight))},
-    end(vel){v=-vel;if(y<0||y>max){back.x=y;back.to(clamp(y,0,max),'Bounce',v)}else if(Math.abs(v)>20){rolling=true;run(roll)}},
+    end(vel){v=-vel;if(y<0||y>max)go(clamp(y,0,max),v);else if(Math.abs(v)>20){rolling=true;run(roll)}},
     /* A wheel adds to where the page is already going. */
-    by(d){const goal=clamp((back.moving?back.target:y)+d,0,max);rolling=false;if(!back.moving){back.x=y;back.v=0}back.to(goal,'Bounce')},
-    to(n){rolling=false;back.x=y;back.to(clamp(n,0,max),'Bounce',0)}}}
+    by(d){const goal=clamp((back.moving?back.target:y)+d,0,max);rolling=false;go(goal,back.moving?null:0)},
+    to(n){rolling=false;go(clamp(n,0,max),0)}}}
 
-window.Syro={D,T,Edge,Spring,h,s,icon,pan,press,surface,squircle,smoothPath,strokes,GLYPH,Round,BottomRow,Menu,Scroller,navRow,SwitchRow,WakeCard,MeterCard,FactorsCard,MoodCard,Chart,MoodChart,RoutineCard,searchBox,clamp,lerp,smooth,rubber};
+window.Syro={D,T,Edge,Spring,Scene,css,n3,h,s,icon,pan,press,surface,squircle,smoothPath,strokes,Round,BottomRow,Menu,Scroller,navRow,SwitchRow,WakeCard,MeterCard,FactorsCard,MoodCard,Chart,MoodChart,RoutineCard,searchBox,clamp,lerp,smooth,rubber};
 })();

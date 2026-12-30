@@ -1,6 +1,6 @@
 /* The frame around every page: contents, tabs and the row at the bottom. */
 (function(){'use strict';
-const {Edge,Spring,h,s,icon,pan,Round,Menu,strokes,GLYPH,surface,press,clamp,lerp,smooth,rubber,squircle}=window.Syro;
+const {Edge,Scene,css,n3,h,s,icon,pan,Round,Menu,strokes,surface,press,clamp,lerp,smooth,rubber,squircle}=window.Syro;
 const doc=document.documentElement;const still=matchMedia('(prefers-reduced-motion: reduce)'),ctx={get reduced(){return still.matches},textures:true},root=document.body.dataset.root||'';
 const MAP=[['Get started',['Introduction','Swipe moves, tap commits']],['Foundations',['Reach','Space','Scroll','Clear View','Accessibility']],['Styles',['Black and colour','Skylight','Smoked Glass and Falloff','Corners','Motion','Type']],['Components',[['Bottom bar','components/bottom-bar.html'],'Round buttons','Cards','Menus','Sheets','Time wheel','Mood meter','Settings rows']]];
 const main=document.querySelector('main'),panels=[...document.querySelectorAll('.panel')],names=panels.map(p=>p.dataset.name);
@@ -8,12 +8,12 @@ const main=document.querySelector('main'),panels=[...document.querySelectorAll('
 const pages=()=>MAP.map(([t,pages])=>h('section','',[h('h3','',t),h('ul','',pages.map(p=>{const l=typeof p!=='string';if(!l)return h('li','soon',p);const a=h('a','',p[0],{href:root+p[1]});if(location.pathname.endsWith(p[1])){a.setAttribute('aria-current','page');a.addEventListener('click',e=>{e.preventDefault();contents(0)})}return h('li','',a)}))])).concat(h('p','sub','Pages in grey aren’t written yet.'));
 /* Contents: a whole screen, so it rises from below. */
 const list=h('nav','contents-in',[h('h2','t39','Contents'),...pages()],{'aria-label':'Contents'}),cover=h('div','contents',list);
-const LINES=[5.4,6.4,18.6,6.4,5.4,12,18.6,12,5.4,17.6,18.6,17.6],CROSS=[6.4,6.4,17.6,17.6,12,12,12,12,6.4,17.6,17.6,6.4],mark=strokes();
-const lead=Round(ctx,{label:'Contents',icon:mark,click:()=>contents(open?0:1),press:(i,p)=>{i.style.transform=`scale(${1-.14*p})`}});lead.setAttribute('aria-expanded','false');
+const LINES=[5.4,6.4,18.6,6.4,5.4,12,18.6,12,5.4,17.6,18.6,17.6],CROSS=[6.4,6.4,17.6,17.6,12,12,12,12,6.4,17.6,17.6,6.4],mark=strokes(t=>LINES.map((v,i)=>lerp(v,CROSS[i],t)));
+const lead=Round(ctx,{label:'Contents',icon:mark,click:()=>contents(open?0:1),press:(i,p)=>css(i,'transform',`scale(${n3(1-.14*p)})`)});lead.setAttribute('aria-expanded','false');
 const chip=h('span','now',[h('span','names',names.map(n=>h('span','',n))),icon('DropDown',24,'var(--TextSecondary)')],{}),pick=h('button','pick',chip,{'aria-haspopup':'true','aria-expanded':'false'});
 const dot=h('i','dot'),tabs=names.map((n,i)=>{const skin=h('span','tab-skin',n),b=h('button','tab-text',skin,{role:'tab',id:'tab-'+i,'aria-controls':panels[i].id});press(b,skin,ctx,{scale:.96,click:()=>go(i)});return b}),strip=h('div','strip',[dot,...tabs],{role:'tablist','aria-label':document.querySelector('h1').textContent});
-const pill=surface(h('div','pill site-pill',[pick,strip]),{blur:39,rim:true,shadow:39,light:.8},ctx);[pill,dot].forEach(squircle);press(pick,chip,ctx,{scale:.96,click:()=>toggle(!shown)});
-const row=h('div','row site-row',[lead,pill]),pop=Menu(ctx,names,i=>{toggle(false);go(i)}),scrim=h('div','scrim');pop.classList.add('site-menu');pop.btns.forEach(b=>b.firstChild.append(icon('MenuCheck',15,'var(--TextSecondary)')));
+const pill=surface(h('div','pill site-pill',[pick,strip]),{blur:39,rim:true,shadow:39,light:.8,pinch:true},ctx);[pill,dot].forEach(squircle);press(pick,chip,ctx,{scale:.96,click:()=>toggle(!shown)});
+const row=h('div','row site-row',[lead,pill]),pop=Menu(ctx,names,i=>{toggle(false);go(i)},true),scrim=h('div','scrim');pop.classList.add('site-menu');
 const top=Edge(true,'fixed'),low=Edge(false,'fixed');
 /* With a mouse and room to spare there is no thumb to reach for: every page is listed on the left, the sections sit
    under the title, and the demo stays beside the text. */
@@ -21,16 +21,19 @@ const index=h('div','index',pages()),side=h('nav','side',[h('p','brand','Syro'),
 main.prepend(side);main.append(beside);document.querySelector('header').after(slot);
 document.body.append(cover,top,low,scrim,row,pop);
 
-let open=false,shown=false,cur=0,pw=243,wide=false,desk=false,away=false;const st={c:0,p:0,h:0};
-function draw(){const R=ctx.reduced;if(desk)return marker(clamp(st.p,0,names.length-1),R);let c=clamp(st.c,0,1),blink=1;if(R){blink=Math.abs(2*c-1);c=c<.5?0:1}
-  const rw=84+pw,lx=lerp(-(rw/2-36),0,c),right=lerp(rw/2,36,c),w=clamp(right-lx-48,0,pw),f=1-w/pw,sq=clamp(w/72,0,1),a=(1-clamp(st.h,0,1))*blink;
-  lead.style.transform=`translate(-50%,0) translateX(${lx}px)`;lead.style.setProperty('--a',a);pill.style.width=Math.max(w,72)+'px';pill.style.transform=`translate(-50%,0) translateX(${(lx+48+right)/2}px) scale(${sq})`;pill.style.setProperty('--a',Math.min(1,sq*4)*a);pill.style.visibility=sq*blink>.01?'':'hidden';
-  const fa=(1-smooth(f,.1,.5))*a;pick.style.opacity=strip.style.opacity=fa;mark.mix(LINES,CROSS,c);
-  const p=clamp(st.p,0,names.length-1);[...chip.firstChild.children].forEach((e,i)=>{const d=i-p;e.style.opacity=clamp(1-Math.abs(d)*2,0,1);e.style.transform=R?'':`translateX(${d*48}px)`});
-  if(wide)marker(p,R)}
+let open=false,shown=false,cur=0,pw=243,wide=false,desk=false,away=false,W=1,H=1;
+/* The whole frame is one drawing: Contents rising, the sections beside each other and the row that answers to both. */
+const scene=new Scene(draw,()=>{if(wide)marker(clamp(px.x,0,names.length-1),ctx.reduced)},()=>wide&&px.moving),
+  cx=scene.spring(0,.0006),px=scene.spring(0,.0006),hide=scene.spring(0),veil=scene.spring(0);
+function draw(){const R=ctx.reduced;sections(px.x,R);if(desk)return;
+  const y=cx.x,t=clamp(y,0,1);css(main,'transform',R?'none':`translateY(${n3(-y*H)}px)`);css(cover,'transform',R?'none':`translateY(${n3((1-y)*H)}px)`);css(cover,'opacity',n3(R?t:1));css(cover,'visibility',y>.001?'':'hidden');css(main,'visibility',y<.999?'':'hidden');low.fade(1-clamp(veil.x,0,1));
+  let c=t,blink=1;if(R){blink=Math.abs(2*c-1);c=c<.5?0:1}mark.set(c);
+  const rw=84+pw,lx=lerp(-(rw/2-36),0,c),right=lerp(rw/2,36,c),w=clamp(right-lx-48,0,pw),f=1-w/pw,sq=clamp(w/72,0,1),a=(1-clamp(hide.x,0,1))*blink,d=(pw-Math.max(w,72))/2,fa=n3((1-smooth(f,.1,.5))*a);
+  css(lead,'transform',`translate(-50%,0) translateX(${n3(lx)}px)`);lead.fade(a);css(pill,'transform',`translate(-50%,0) translateX(${n3((lx+48+right)/2)}px) scale(${n3(sq)})`);pill.fade(Math.min(1,sq*4)*a);css(pill,'visibility',sq*blink>.01?'':'hidden');
+  /* What is written on the pill stays by the end it belongs to. */
+  pill.pinch(d);css(chip.firstChild,'transform',`translateX(${n3(d)}px)`);css(chip.lastChild,'transform',`translateX(${n3(-d)}px)`);if(wide){css(strip,'transform',`translateX(${n3(d)}px)`);css(strip,'opacity',fa)}else css(pick,'opacity',fa);
+  if(wide)return;const p=clamp(px.x,0,names.length-1);[...chip.firstChild.children].forEach((e,i)=>{const d=i-p;css(e,'opacity',n3(clamp(1-Math.abs(d)*2,0,1)));css(e,'transform',R?'none':`translateX(${n3(d*48)}px)`)})}
 function marker(p,R){const i=Math.min(Math.floor(p),names.length-2),t=p-i,A=tabs[i],B=tabs[i+1],W=lerp(A.offsetWidth,B.offsetWidth,t),X=lerp(A.offsetLeft,B.offsetLeft,t),b=R?0:Math.sin(Math.PI*t);dot.style.width=W+'px';dot.style.transform=`translateX(${X}px) scale(${1+.22*b*72/W},${1-.08*b})`;tabs.forEach((e,k)=>e.style.setProperty('--on',clamp(1-Math.abs(p-k),0,1)))}
-const cx=new Spring(0,c=>{st.c=c;const H=innerHeight,t=clamp(c,0,1);if(ctx.reduced){main.style.transform=cover.style.transform='';cover.style.opacity=t}else{main.style.transform=t?`translateY(${-c*H}px)`:'';cover.style.transform=`translateY(${(1-c)*H}px)`;cover.style.opacity=1}cover.style.visibility=c<=.001?'hidden':'';main.style.visibility=c>=.999?'hidden':'';draw()},.0006);
-const hide=new Spring(0,x=>{st.h=x;low.style.opacity=away?1-clamp(x,0,1):1;draw()});
 function contents(c){if(shown)toggle(false);open=c===1;lead.setAttribute('aria-expanded',open);lead.setAttribute('aria-label',open?'Close':'Contents');main.inert=open;cover.inert=!open;pill.inert=open;doc.classList.toggle('locked',open);if(open)cover.scrollTop=0;cx.to(c,ctx.reduced?'Gentle':'Sheet');see()}
 function toggle(v){shown=v;pick.setAttribute('aria-expanded',v);scrim.style.display=v?'block':'';if(v){const r=pill.getBoundingClientRect();pop.style.left=r.left+'px';pop.open();pop.btns[cur].focus({preventScroll:true})}else{if(pop.contains(document.activeElement))pick.focus({preventScroll:true});pop.close()}}
 scrim.addEventListener('click',()=>toggle(false));
@@ -41,24 +44,25 @@ strip.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='Arr
 const box=document.querySelector('.panels');const foot=document.querySelector('footer');let near=-1,base=0,lift=0,was=0,will=0;
 /* Where a page starts once it settles: the top of the tabs, or where the reader already is if that is higher. */
 const start=()=>Math.max(0,box.getBoundingClientRect().top+scrollY-(desk?69:24));
-function arrange(){/* The browser scrolls by whole pixels, so this is one too. */lift=Math.round(Math.max(0,scrollY-start()));panels.forEach((e,i)=>{const on=i===base;e.classList.toggle('flow',on);e.hidden=!on&&i!==near;e.inert=i!==cur;e.style.top=on?'':lift+'px'});
+function arrange(){/* The browser scrolls by whole pixels, so this is one too. */lift=Math.round(Math.max(0,scrollY-start()));panels.forEach((e,i)=>{const on=i===base;e.classList.toggle('flow',on);e.classList.toggle('off',!on&&i!==near);e.inert=i!==cur;e.style.top=on?'':lift+'px'});
   /* The arriving page may be the longer one. */
   box.classList.toggle('moving',near!==-1);was=panels[base].offsetHeight;will=near<0?was:lift+panels[near].offsetHeight;box.style.minHeight=near<0?'':Math.max(was,will)+'px'}
 /* The footer ends up somewhere else when the pages differ in length: it fades out where it was and in where it will be. */
-function footer(x){const t=near<0||was===will?0:clamp(Math.abs((x-base)/(near-base)),0,1);foot.style.opacity=t?Math.abs(1-2*t):'';foot.style.transform=near<0?'':`translateY(${(t<.5?was:will)-Math.max(was,will)}px)`}
-const px=new Spring(0,x=>{st.p=x;const W=box.offsetWidth,R=ctx.reduced;/* A page is as wide as the area it moves in, so it's gone from sight before it stops. */
-  const n=x>base?Math.min(base+1,names.length-1):x<base?Math.max(base-1,0):-1,jump=Math.abs(cur-base)>1?cur:n;if(n!==-1&&near!==jump&&jump!==base){near=jump;arrange()}
-  panels.forEach((e,i)=>{if(e.hidden)return;let d=i-x;if(Math.abs(cur-base)>1){const t=(x-base)/(cur-base);d=i===base?-t*Math.sign(cur-base):(1-t)*Math.sign(cur-base)}
-    if(R){e.style.transform='';e.style.opacity=clamp(1-2*Math.abs(d),0,1)}else{e.style.transform=d?`translateX(${d*W}px)`:'';e.style.opacity=lerp(1,.4,clamp(Math.abs(d),0,1))}});footer(x);draw()},.0006);
+function footer(x){const t=near<0||was===will?0:clamp(Math.abs((x-base)/(near-base)),0,1);css(foot,'opacity',n3(Math.abs(1-2*t)));css(foot,'transform',`translateY(${near<0?0:(t<.5?was:will)-Math.max(was,will)}px)`)}
+/* Which page is about to come in. A jump over several goes straight there. */
+function aim(x){const n=Math.abs(cur-base)>1?cur:x>base?Math.min(base+1,names.length-1):x<base?Math.max(base-1,0):base;if(n!==base&&n!==near){near=n;arrange()}}
+/* A page is as wide as the area it moves in, so it's gone from sight before it stops. */
+function sections(x,R){if(near<0)return;const far=Math.abs(cur-base)>1,s=Math.sign(cur-base),t=far?(x-base)/(cur-base):0;
+  [base,near].forEach(i=>{const e=panels[i],d=far?(i===base?-t*s:(1-t)*s):i-x;css(e,'transform',R?'none':`translateX(${n3(d*W)}px)`);css(e,'opacity',n3(R?clamp(1-2*Math.abs(d),0,1):lerp(1,.4,clamp(Math.abs(d),0,1))))});footer(x)}
 /* The page that arrived was `lift` further down: moving it up and the scroll by the same amount leaves it where it is. */
 function adopt(){const to=Math.max(0,scrollY-lift);base=cur;near=-1;arrange();scrollTo(0,to)}
 /* A hidden page can't take focus, so a followed link hands it over once the page has arrived. */
 let land=false;
-function settle(){if(base!==cur)adopt();else{near=-1;arrange()}panels.forEach(e=>{e.style.transform='';e.style.opacity=''});footer(base);if(land){land=false;panels[cur].focus({preventScroll:true})}see()}
-function mark2(){tabs.forEach((b,i)=>{b.setAttribute('aria-selected',i===cur);b.tabIndex=i===cur?0:-1});pop.btns.forEach((b,i)=>{if(i===cur)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});pick.setAttribute('aria-label','Section: '+names[cur]);document.querySelector('.skip').hash=panels[cur].id}
-function go(i,v,quick){if(!quick&&px.moving&&i!==cur){/* Changing target mid-way: land on the nearest page first. */const n=Math.round(px.x);if(n!==base&&n===cur){const x=px.x;adopt();px.x=x}}
-  cur=i;mark2();panels.forEach((e,k)=>{e.inert=k!==cur});if(!quick)history.replaceState(null,'','#'+panels[i].id);if(quick){px.snap(i);settle();return}if(i===base&&px.x===i)return settle();px.to(i,ctx.reduced?'Gentle':'Page',v??null,settle)}
-let f0=0;pan(main,{x:18,ignore:e=>e.pointerType==='mouse'||open||e.target.closest('[data-stage],input,.scroll-x'),start:()=>{f0=px.x;px.stop()},move:d=>{const n=f0-d/box.offsetWidth,lo=Math.max(0,base-1),hi=Math.min(names.length-1,base+1),c=clamp(n,lo,hi);px.snap(c+rubber(n-c,1))},end:v=>{v=-v/box.offsetWidth;const lo=Math.max(0,base-1),hi=Math.min(names.length-1,base+1);go(clamp(Math.abs(v)>.55?(v>0?Math.floor(px.x)+1:Math.ceil(px.x)-1):Math.round(px.x),lo,hi),v)}});
+function settle(){if(base!==cur)adopt();else{near=-1;arrange()}[...panels,foot].forEach(e=>{e.style.transform=e.style.opacity=''});if(land){land=false;panels[cur].focus({preventScroll:true})}see()}
+function mark2(){tabs.forEach((b,i)=>{b.setAttribute('aria-selected',i===cur);b.tabIndex=i===cur?0:-1});pop.mark(cur);pick.setAttribute('aria-label','Section: '+names[cur]);document.querySelector('.skip').hash=panels[cur].id}
+function go(i,v,quick){if(!quick&&px.moving&&i!==cur){/* Changing target mid-way: land on the nearest page first. */const n=Math.round(px.x);if(n!==base&&n===cur)adopt()}
+  cur=i;mark2();panels.forEach((e,k)=>{e.inert=k!==cur});if(!quick)history.replaceState(null,'','#'+panels[i].id);if(quick){px.snap(i);settle();return}if(i===base&&px.x===i)return settle();aim(i===base?px.x:i);px.to(i,ctx.reduced?'Gentle':'Page',v??null,settle)}
+let f0=0;pan(main,{x:18,ignore:e=>e.pointerType==='mouse'||open||e.target.closest('[data-stage],input,.scroll-x'),start:()=>{f0=px.x;px.stop()},move:d=>{const n=f0-d/W,lo=Math.max(0,base-1),hi=Math.min(names.length-1,base+1),c=clamp(n,lo,hi);aim(c);px.snap(c+rubber(n-c,1))},end:v=>{v=-v/W;const lo=Math.max(0,base-1),hi=Math.min(names.length-1,base+1);go(clamp(Math.abs(v)>.55?(v>0?Math.floor(px.x)+1:Math.ceil(px.x)-1):Math.round(px.x),lo,hi),v)}});
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const i=panels.findIndex(p=>'#'+p.id===a.hash);if(i<0)return;e.preventDefault();land=true;go(i)});
 addEventListener('hashchange',()=>{const i=panels.findIndex(p=>'#'+p.id===location.hash);if(i>=0)go(i)});
 
@@ -67,20 +71,23 @@ let t0=null,gone=false;const show=()=>{gone=false;see()};
 addEventListener('touchstart',e=>{if(e.touches.length===1&&!e.target.closest('[data-stage]'))t0=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});
 addEventListener('touchmove',e=>{if(!t0||gone)return;const x=Math.abs(e.touches[0].clientX-t0[0]),y=Math.abs(e.touches[0].clientY-t0[1]);if(y>8&&y>x){gone=true;hide.to(1,'ContentOut')}},{passive:true});
 ['touchend','touchcancel'].forEach(n=>addEventListener(n,e=>{if(!e.touches.length){t0=null;if(gone)show()}},{passive:true}));
-/* The site's row steps aside while a demo's own row is in the same place. */
-const demos=[...document.querySelectorAll('[data-stage] .hit')];
+/* The site's row steps aside while a demo's own row is in the same place. The browser says when that happens, so nothing
+   has to be measured while the page scrolls. */
+const demos=[...document.querySelectorAll('[data-stage] .hit')],around=new Set();let band=null;
+function watch(){if(band)band.disconnect();around.clear();if(desk)return see();const r=row.getBoundingClientRect();band=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?around.add(e.target):around.delete(e.target));see()},{rootMargin:`${-Math.max(0,Math.round(r.top-12))}px 0px ${-Math.max(0,Math.round(innerHeight-r.bottom-12))}px 0px`});demos.forEach(e=>band.observe(e))}
+function see(){if(desk)return;away=!open&&!row.contains(document.activeElement)&&around.size>0;row.classList.toggle('away',away);const x=away?1:0,k=away?'ContentOut':'VeilOut';if(veil.target!==x)veil.to(x,k);if(!gone&&hide.target!==x)hide.to(x,k)}
 /* On a computer the title starts high, so the top band only comes down once something is passing under it. */
-function see(){top.style.transform=desk?`translateY(${Math.min(0,scrollY-87)}px)`:'';if(desk)return;const r=lead.getBoundingClientRect(),was=away;away=!open&&!row.contains(document.activeElement)&&demos.some(e=>{const d=e.getBoundingClientRect();return d.height&&d.top<r.bottom+12&&d.bottom>r.top-12});row.classList.toggle('away',away);if(!gone&&(away!==was||hide.target!==(away?1:0)))hide.to(away?1:0,away?'ContentOut':'VeilOut')}
-addEventListener('scroll',see,{passive:true});row.addEventListener('focusin',see);row.addEventListener('focusout',()=>setTimeout(see));
+const lower=()=>css(top,'transform',desk?`translateY(${Math.min(0,scrollY-87)}px)`:'none');
+addEventListener('scroll',()=>{if(desk)lower()},{passive:true});row.addEventListener('focusin',see);row.addEventListener('focusout',()=>setTimeout(see));
 const DESK=matchMedia('(min-width:960px) and (hover:hover) and (pointer:fine)');
 function place(){desk=DESK.matches;const split=desk&&innerWidth>=1180;doc.classList.toggle('desk',desk);doc.classList.toggle('split',split);
-  const to=desk?slot:row;if(pill.parentNode!==to){to.append(pill);pill.style.cssText='';strip.style.opacity='';if(desk){if(shown)toggle(false);if(open){contents(0);cx.snap(0)}main.style.transform=main.style.visibility=''}}
+  const to=desk?slot:row;if(pill.parentNode!==to){to.append(pill);pill.style.cssText='';if(desk){pill.pinch(0);pill.fade(1);strip.style.opacity=strip.style.transform='';if(shown)toggle(false);if(open){contents(0);cx.snap(0)}main.style.transform=main.style.visibility=''}}
   if(live){const at=split?beside:home;if(live.parentNode!==at)at.prepend(live)}}
-function size(){place();wide=desk||innerWidth>=720;doc.classList.toggle('wide',wide);const W=doc.clientWidth;pw=wide?strip.offsetWidth:Math.min(W-48-84,261);
+function size(){place();wide=desk||innerWidth>=720;doc.classList.toggle('wide',wide);const vw=doc.clientWidth;pw=wide?strip.offsetWidth:Math.min(vw-48-84,261);pill.style.width=desk?'':pw+'px';W=box.offsetWidth;H=innerHeight;
   /* The blur only covers the column that scrolls under it. Across the whole window it cost four times as much. */
-  const r=box.getBoundingClientRect();top.style.left=desk?r.left+'px':'';top.style.right=desk?W-r.right+'px':'';draw();see()}
-addEventListener('resize',size);DESK.addEventListener('change',size);const here=side.querySelector('[aria-current]');if(here)index.scrollTop=Math.max(0,here.offsetTop+here.offsetHeight+87-index.clientHeight);still.addEventListener('change',()=>{px.render(px.x);cx.render(cx.x)});document.fonts.ready.then(size);/* Text size can change without the window changing. */new ResizeObserver(size).observe(strip);
+  const r=box.getBoundingClientRect();top.style.left=desk?r.left+'px':'';top.style.right=desk?vw-r.right+'px':'';lower();scene.refresh();watch()}
+addEventListener('resize',size);DESK.addEventListener('change',size);const here=side.querySelector('[aria-current]');if(here)index.scrollTop=Math.max(0,here.offsetTop+here.offsetHeight+87-index.clientHeight);still.addEventListener('change',()=>scene.refresh());document.fonts.ready.then(size);/* Text size can change without the window changing. */new ResizeObserver(size).observe(strip);
 document.querySelectorAll('.fig,.side li>a,.tab-skin,.points>li').forEach(squircle);document.querySelectorAll('.next').forEach(a=>{const k=a.firstElementChild;surface(k,{r:15},ctx);press(a,k,ctx)});
-cover.inert=true;cx.snap(0);mark2();const first=Math.max(0,panels.findIndex(p=>'#'+p.id===location.hash));base=cur=first;arrange();px.snap(first);size();if(location.hash)scrollTo(0,0);
+cover.inert=true;mark2();const first=Math.max(0,panels.findIndex(p=>'#'+p.id===location.hash));base=cur=first;arrange();px.snap(first);size();if(location.hash)scrollTo(0,0);
 Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,1500))]).then(()=>{size();doc.classList.remove('wait')});
 })();
