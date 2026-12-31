@@ -56,17 +56,30 @@ p+p{margin-top:12px}
 .panels{--bleed:24px;position:relative;margin-inline:calc(-1*var(--bleed));padding-inline:var(--bleed)}
 @media(min-width:816px){.panels{--bleed:48px}}
 /* While two pages share the space, they dissolve at its sides */
-.panels.moving{-webkit-mask:linear-gradient(90deg,transparent,#000 var(--bleed),#000 calc(100% - var(--bleed)),transparent);mask:linear-gradient(90deg,transparent,#000 var(--bleed),#000 calc(100% - var(--bleed)),transparent)}
+.panels:is(.moving,.swiping){-webkit-mask:linear-gradient(90deg,transparent,#000 var(--bleed),#000 calc(100% - var(--bleed)),transparent);mask:linear-gradient(90deg,transparent,#000 var(--bleed),#000 calc(100% - var(--bleed)),transparent)}
 /* Each page keeps its first margin inside, so it measures the same while it moves and once it settles. */
 .panel{display:flow-root;outline-offset:12px}
-.js .panel:not(.flow){position:absolute;left:var(--bleed);right:var(--bleed)}
-/* The pages waiting at the side are already laid out, so a swipe doesn't have to stop for it. */
-.panel.off{visibility:hidden;height:0;overflow:hidden}
+/* They stand in a row the browser can scroll. The ones at the side are already laid out, so a swipe doesn't have to stop
+   for it, but are only painted once it starts. The margins between two pages give that time to happen. */
+.js .panels{overflow:auto hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom}
+.js .panels::-webkit-scrollbar{display:none}
+.js .panels.held{overflow-x:hidden}
+/* With the springs in charge the box doesn't scroll at all, or a swipe still settling would carry on after them. */
+.js .panels.moving{overflow:clip}
+.hush{overflow-y:hidden}
+.js .panel{position:relative;left:calc(var(--i)*var(--w,100vw))}
+.js .panel:not(.flow){position:absolute;left:calc(var(--i)*var(--w,100vw) + var(--bleed));width:calc(var(--w,100vw) - 2*var(--bleed));visibility:hidden}
+.js .panel.by{visibility:visible}
+.stop{position:absolute;left:calc(var(--i)*var(--w,100vw));top:0;width:var(--w,100vw);height:1px;pointer-events:none;scroll-snap-align:start;scroll-snap-stop:always}
+.tail{display:block;height:1px;margin-top:-1px}
+/* Caught on the way, the springs have it. At the end of a page the browser can only go back up (pan-up). */
+.js .panels.moving{touch-action:pan-y pinch-zoom}
+.end :is(main,.panels){touch-action:pan-x pan-up pinch-zoom}
+@media(prefers-reduced-motion:reduce){.js .panels{overflow-x:hidden;touch-action:pan-y pinch-zoom}.end :is(main,.panels){touch-action:pan-up pinch-zoom}}
 .js main{overflow-x:clip}
 html:not(.desk) main,.contents,.menu{will-change:transform}
 /* Nothing shows until the scripts have built the page and the type is in, or it would be seen falling into place. */
 .wait body{opacity:0}
-.panels{touch-action:pan-y pinch-zoom;}
 .note{color:var(--TextSecondary);font-size:.9375rem;line-height:1.5;margin-top:15px}
 .next{display:block;margin-top:63px;text-decoration:none}
 .next>span{display:flex;gap:15px;justify-content:space-between;padding:15px;min-height:54px}
