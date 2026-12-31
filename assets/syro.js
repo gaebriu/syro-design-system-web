@@ -10,9 +10,14 @@ const T=k=>{if(!D.text[k])throw new Error('Missing string: '+k);return D.text[k]
 const live=new Set();let raf=0,last=0;
 function frame(t){const dt=clamp((t-last)/1000,0,.064);last=t;live.forEach(f=>{if(f(dt)===false)live.delete(f)});raf=live.size?requestAnimationFrame(frame):0}
 function run(f){live.add(f);if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}}
+/* Everything made while a cast is open belongs to it, and can be stopped and picked up again together: nothing keeps
+   running in between, and each spring carries on from the place and the speed it had. */
+let cast=null;const gather=c=>cast=c;
 /* A spring keeps its speed when the target changes, so any animation can be interrupted. */
 class Spring{
-  constructor(x,render,eps=.001){this.x=this.target=x;this.v=0;this.render=render;this.eps=eps;this.f=dt=>this.step(dt)}
+  constructor(x,render,eps=.001){this.x=this.target=x;this.v=0;this.render=render;this.eps=eps;this.f=dt=>this.step(dt);cast?.add(this)}
+  freeze(){if(live.delete(this.f))this.cold=true}
+  thaw(){if(this.cold){this.cold=false;run(this.f)}}
   get moving(){return live.has(this.f)}
   to(target,name,v,done){this.target=target;this.s=SP[name];if(v!=null)this.v=v;this.done=done;run(this.f);return this}
   snap(x){this.x=this.target=x;this.v=0;live.delete(this.f);this.render(x)}
@@ -51,29 +56,34 @@ class Glide{
   get x(){return this.t0==null?this.X:this.at((now()-this.t0)/1000)[0]}
   get v(){return this.t0==null?this.V:this.at((now()-this.t0)/1000)[1]}
   hold(x,v){this.X=x;this.V=v;this.t0=null}
-  to(target,name,v,done){this.hold(this.x,v??this.v);this.target=target;this.s=SP[name];this.done=done;this.T=9;let t=0,rest=0;for(;t<4&&rest<3;t+=1/60){const[a,b]=this.at(t);rest=Math.abs(a-target)<this.eps&&Math.abs(b)<this.eps*10?rest+1:0}this.T=t;this.t0=performance.now();this.scene.plan();return this}
+  to(target,name,v,done){this.hold(this.x,v??this.v);this.target=target;this.s=SP[name]||name;this.done=done;this.T=9;let t=0,rest=0;for(;t<4&&rest<3;t+=1/60){const[a,b]=this.at(t);rest=Math.abs(a-target)<this.eps&&Math.abs(b)<this.eps*10?rest+1:0}this.T=t;this.t0=performance.now();this.scene.plan();return this}
   snap(x){this.hold(x,0);this.target=x;this.scene.follow()}
   stop(){this.hold(this.x,0);this.scene.follow()}
 }
 class Scene{
-  constructor(draw,live,busy=()=>false){this.draw=draw;this.live=live;this.busy=busy;this.all=[];this.on=[];this.timer=0;this.due=false;this.byHand=false;this.f=()=>this.tick();this.g=()=>{if(!this.on.length||!this.live||!this.busy())return false;this.live()}}
+  constructor(draw,live,busy=()=>false){this.draw=draw;this.live=live;this.busy=busy;this.all=[];this.on=[];this.timer=0;this.due=false;this.byHand=false;this.f=()=>this.tick();this.g=()=>{if(!this.on.length||!this.live||!this.busy())return false;this.live()};cast?.add(this)}
   spring(x,eps=.001){const g=new Glide(this,x,eps);this.all.push(g);return g}
   plan(){if(!this.due){this.due=true;queueMicrotask(()=>{if(this.due){this.due=false;this.play()}})}}
   clear(){clearTimeout(this.timer);this.on.forEach(a=>a.cancel());this.on=[]}
   show(){this.draw();if(this.live)this.live()}
+  freeze(){moment=performance.now();const go=this.all.filter(g=>g.moving).map(g=>[g,g.s,g.done,g.x,g.v]);moment=null;if(!go.length)return;go.forEach(([g,,,x,v])=>g.hold(x,v));this.cold=[...(this.cold||[]),...go];this.due=this.byHand=false;live.delete(this.f);live.delete(this.g);this.clear();this.show()}
+  thaw(){const go=this.cold||[];this.cold=null;go.forEach(([g,s,done])=>g.moving||g.to(g.target,s,null,done))}
+  /* What `f` finds once every spring has arrived. The caller draws again. */
+  settled(f){const was=this.all.map(g=>[g.X,g.V,g.t0]);this.all.forEach(g=>g.hold(g.target,0));this.draw();const r=f();this.all.forEach((g,i)=>[g.X,g.V,g.t0]=was[i]);return r}
   /* Something else it depends on changed, such as a width. */
   refresh(){if(this.all.some(g=>g.moving))this.plan();else this.show()}
   play(){const t0=performance.now(),run1=this.all.filter(g=>g.moving);this.byHand=false;live.delete(this.f);if(!run1.length){this.clear();return this.show()}
     const T=Math.max(1,...run1.map(g=>g.t0+g.T*1000-t0)),at=[];for(let t=0;t<T;t+=t<150?1000/120:1000/60)at.push(t);at.push(T);
     const rec=tape=new Map;try{at.forEach(t=>{moment=t0+t;this.draw()})}finally{tape=moment=null}
-    const old=this.on;this.on=[];const offset=at.map(t=>t/T);
+    /* The page's clock can be a frame behind this one. Until it catches up the first pose holds, or the last would flash. */
+    const old=this.on,time={duration:T,fill:'backwards'};this.on=[];const offset=at.map(t=>t/T);
     rec.forEach((m,e)=>{let k,any=false;const f={offset};for(k in m){const a=m[k];if(k==='film')continue;if(k==='visibility'){e.style.visibility=a.every(v=>v==='hidden')?'hidden':'';continue}
         e.style[k]=a[a.length-1];if(a.every(v=>v===a[0])||(e.idle&&e.idle()))continue;
         /* The browser only blurs from script, so a blur must not hold back the rest. */
-        if(k==='filter'){const b=e.animate({filter:a,offset},{duration:T});b.startTime=t0;this.on.push(b)}else{f[k]=a;any=true}}
+        if(k==='filter'){const b=e.animate({filter:a,offset},time);b.startTime=t0;this.on.push(b)}else{f[k]=a;any=true}}
       /* A film goes from pose to pose without sliding between them. */
-      if(m.film){const a=e.animate(m.film.map((v,i)=>({transform:v,offset:offset[i],easing:'step-end'})),{duration:T});a.startTime=t0;this.on.push(a);e.style.transform=m.film[m.film.length-1]}
-      if(any){const a=e.animate(f,{duration:T});a.startTime=t0;this.on.push(a)}});
+      if(m.film){const a=e.animate(m.film.map((v,i)=>({transform:v,offset:offset[i],easing:'step-end'})),time);a.startTime=t0;this.on.push(a);e.style.transform=m.film[m.film.length-1]}
+      if(any){const a=e.animate(f,time);a.startTime=t0;this.on.push(a)}});
     old.forEach(a=>a.cancel());clearTimeout(this.timer);this.timer=setTimeout(()=>this.rest(),Math.max(0,Math.min(...run1.map(g=>g.t0+g.T*1000))-performance.now()));if(this.live&&this.busy())run(this.g)}
   /* Springs that arrived; the others carry on. */
   rest(){const t=performance.now()+1,dones=[];this.all.forEach(g=>{if(g.moving&&t>=g.t0+g.T*1000){g.hold(g.target,0);if(g.done)dones.push(g.done);g.done=null}});
@@ -139,16 +149,16 @@ function light(el,ctx,strength,into){const dot=h('i'),wrap=h('i','l light',dot);
 /* An icon that changes shape is a strip of film: every pose is drawn once, one under the other, and the strip moves
    behind a window of 24. Drawing the shape again on each frame kept the whole page busy. */
 const POSES=32;
-function film(pose,paint){const strip=s('svg',{width:24,height:24*POSES,viewBox:`0 0 24 ${24*POSES}`},Array.from({length:POSES},(_,i)=>s('path',{d:pose(i/(POSES-1)),transform:`translate(0 ${24*i})`,...paint}))),e=h('span','film',strip,{'aria-hidden':'true'});e.set=t=>css(strip,'film',`translateY(${-24*Math.round(clamp(t,0,1)*(POSES-1))}px)`);return e}
+function film(pose,paint,k=1){const strip=s('svg',{width:24,height:24*POSES,viewBox:`0 0 24 ${24*POSES}`},Array.from({length:POSES},(_,i)=>s('path',{...paint,...pose(i/(POSES-1)),transform:`translate(0 ${24*i}) scale(${k})`}))),e=h('span','film',strip,{'aria-hidden':'true'});e.set=t=>css(strip,'film',`translateY(${-24*Math.round(clamp(t,0,1)*(POSES-1))}px)`);return e}
 /* Icons that become other icons (MorphIcon.kt): three strokes, 2.65 wide, on a grid of 24. */
 const GLYPH={Plus:[12,18.16,12,5.84,12,12,5.84,12,12,12,18.16,12],Close:[6.4,6.4,17.6,17.6,12,12,6.4,17.6,12,12,17.6,6.4]};
-const lines=a=>{let d='';for(let i=0;i<12;i+=2)d+=(i%4?'L':'M')+a[i].toFixed(3)+' '+a[i+1].toFixed(3);return d};
-const strokes=shape=>film(t=>lines(shape(t)),{fill:'none',stroke:'var(--TextPrimary)','stroke-width':2.65,'stroke-linecap':'round'});
+const lines=a=>{let d='';for(let i=0;i<a.length;i+=2)d+=(i%4?'L':'M')+a[i].toFixed(3)+' '+a[i+1].toFixed(3);return d};
+const strokes=shape=>film(t=>({d:lines(shape(t))}),{fill:'none',stroke:'var(--TextPrimary)','stroke-width':2.65,'stroke-linecap':'round'});
 function plusToClose(t){const g=t*Math.PI/4,len=lerp(1,7.92/6.16,t),c=Math.cos(g)*len,n=Math.sin(g)*len,P=GLYPH.Plus,o=[];for(let i=0;i<12;i+=2){const x=P[i]-12,y=P[i+1]-12;o.push(12+x*c-y*n,12+x*n+y*c)}return o}
 /* The gear turning into an X (GearMorph.kt): one outline of 180 points around the same centre. */
 function GearIcon(){const N=180,gear=D.gear;
   const arm=f=>{const c=Math.abs(Math.cos(f)),n=Math.abs(Math.sin(f)),side=n<1e-4?1e9:1.325/n;return side*c<=7.92?side:7.92*c+Math.sqrt(Math.max(0,1.325*1.325-7.92*7.92*n*n))},cross=a=>Math.max(arm(a-Math.PI/4),arm(a+Math.PI/4));
-  return film(t=>{let d='';for(let i=0;i<N;i++){const a=i*2*Math.PI/N,f=(i-t*N/4+2*N)%N,k=Math.floor(f),r=lerp(lerp(gear[k],gear[(k+1)%N],f-k),cross(a),t);d+=(i?'L':'M')+(12+r*Math.cos(a)).toFixed(2)+' '+(12+r*Math.sin(a)).toFixed(2)}d+='Z';const o=3.5*(1-smooth(t,0,.45));if(o>.05)d+=`M${12-o} 12a${o} ${o} 0 1 0 ${2*o} 0a${o} ${o} 0 1 0 ${-2*o} 0Z`;return d},{fill:'var(--TextPrimary)','fill-rule':'evenodd'})}
+  return film(t=>{let d='';for(let i=0;i<N;i++){const a=i*2*Math.PI/N,f=(i-t*N/4+2*N)%N,k=Math.floor(f),r=lerp(lerp(gear[k],gear[(k+1)%N],f-k),cross(a),t);d+=(i?'L':'M')+(12+r*Math.cos(a)).toFixed(2)+' '+(12+r*Math.sin(a)).toFixed(2)}d+='Z';const o=3.5*(1-smooth(t,0,.45));if(o>.05)d+=`M${12-o} 12a${o} ${o} 0 1 0 ${2*o} 0a${o} ${o} 0 1 0 ${-2*o} 0Z`;return{d}},{fill:'var(--TextPrimary)','fill-rule':'evenodd'})}
 
 /* A round button, 72 (CycloRoundButton). */
 function Round(ctx,o){const skin=h('span','round'),b=h('button','hit',skin,{'aria-label':o.label});surface(skin,o.accent?{shadow:39}:{blur:39,rim:true,shadow:39,light:.8},ctx);if(o.accent)skin.classList.add('acc');const i=h('span','ic',o.icon);skin.append(i);b.fade=a=>{skin.fade(a);css(i,'opacity',n3(a))};press(b,skin,ctx,{scale:.88,click:o.click,icon:p=>o.press&&!ctx.reduced&&o.press(i,p)});b.skin=skin;return b}
@@ -258,8 +268,11 @@ function SwitchRow(ctx,label,on,flip){const a=h('i','knob'),b=h('i','knob'),trac
   const sp=new Spring(on?1:0,p=>{const c=clamp(p,0,1);track.style.setProperty('--on',c*100+'%');b.style.opacity=ctx.reduced?.63*(1-c):0;if(ctx.reduced){a.style.cssText=`opacity:${c};transform:translateX(15px)`;return}const more=5*clamp(Math.abs(sp?.v||0)/6,0,1);a.style.cssText=`opacity:${lerp(.63,1,c)};width:${15+more}px;transform:translateX(${15*p-more*p}px)`});sp.render(sp.x);
   e.show=v=>{e.setAttribute('aria-checked',v);sp.to(v?1:0,ctx.reduced?'Gentle':'Toggle')};return press(e,skin,ctx,{click:flip})}
 /* Play and pause: the two halves of the triangle become the bars. */
-function playPause(){const A=[5.53,4.1,8.2,5.8,8.2,9.2,5.53,10.9,8.2,5.8,10.88,7.5,10.88,7.5,8.2,9.2],B=[4.735,4.2425,4.735,4.2425,4.735,10.7575,4.735,10.7575,10.265,4.2425,10.265,4.2425,10.265,10.7575,10.265,10.7575],p=s('path',{fill:'var(--TextPrimary)',stroke:'var(--TextPrimary)','stroke-linecap':'round','stroke-linejoin':'round'}),e=s('svg',{class:'ico',width:15,height:15,viewBox:'0 0 15 15','aria-hidden':'true'},p),a=icon('Play',15).firstChild,b=icon('Pause',15).firstChild;e.append(a,b);
-  e.set=(t,reduced)=>{t=clamp(t,0,1);const mid=!reduced&&t>0&&t<1;p.style.display=mid?'':'none';a.style.opacity=mid?0:1-t;b.style.opacity=mid?0:t;if(mid){let d='';for(let i=0;i<16;i+=2)d+=(i%8?'L':'M')+lerp(A[i],B[i],t)+' '+lerp(A[i+1],B[i+1],t)+(i%8===6?'Z':'');p.setAttribute('d',d);p.setAttribute('stroke-width',lerp(1.656,3.3125,t))}};return e}
+const HALVES=[[5.53,4.1,8.2,5.8,8.2,9.2,5.53,10.9,8.2,5.8,10.88,7.5,10.88,7.5,8.2,9.2],[4.735,4.2425,4.735,4.2425,4.735,10.7575,4.735,10.7575,10.265,4.2425,10.265,4.2425,10.265,10.7575,10.265,10.7575]],halves=t=>{let d='';for(let i=0;i<16;i+=2)d+=(i%8?'L':'M')+lerp(HALVES[0][i],HALVES[1][i],t)+' '+lerp(HALVES[0][i+1],HALVES[1][i+1],t)+(i%8===6?'Z':'');return{d,'stroke-width':lerp(1.656,3.3125,t)}};
+/* On a round button, at the size of the other icons. */
+const playFilm=()=>film(t=>t===0||t===1?{d:D.icons[t?'Pause':'Play'].d,'stroke-width':0}:halves(t),{fill:'var(--TextPrimary)',stroke:'var(--TextPrimary)','stroke-linecap':'round','stroke-linejoin':'round'},1.6);
+function playPause(){const p=s('path',{fill:'var(--TextPrimary)',stroke:'var(--TextPrimary)','stroke-linecap':'round','stroke-linejoin':'round'}),e=s('svg',{class:'ico',width:15,height:15,viewBox:'0 0 15 15','aria-hidden':'true'},p),a=icon('Play',15).firstChild,b=icon('Pause',15).firstChild;e.append(a,b);
+  e.set=(t,reduced)=>{t=clamp(t,0,1);const mid=!reduced&&t>0&&t<1;p.style.display=mid?'':'none';a.style.opacity=mid?0:1-t;b.style.opacity=mid?0:t;if(mid){const m=halves(t);for(const k in m)p.setAttribute(k,m[k])}};return e}
 /* A repeating routine spells out the week; the days it skips are dimmed. */
 const DAYS=['Sundays','Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays'];
 const week=on=>h('span','week',DAYS.flatMap((d,i)=>[i?' ':'',h('span',on.includes(i)?'':'offday',d[0],{'aria-hidden':'true'})]).concat(h('span','sr',DAYS.filter((_,i)=>on.includes(i)).join(', '))));
@@ -273,8 +286,8 @@ const searchBox=ctx=>{const e=card(ctx,[h('span','grow sub',T('saved_search_plac
 function navRow(ctx,label,color,ic,o={}){const skin=h('span','nav',[h('span','disc',icon(ic,16),{style:'background:'+color}),h('span','grow',label)]),e=h(o.href?'a':'button','nav-hit',skin,o.href?{href:o.href}:{});surface(skin,{veil:true,r:15},ctx);return o.click||o.href?press(e,skin,ctx,{click:o.click}):quiet(e)}
 
 /* Scrolling as in the app (CycloScroll.kt): 0.998 per ms, resistance 0.55 past the ends. */
-function Scroller(view,inner){let y=0,v=0,max=0,rolling=false;const size=()=>{max=Math.max(0,inner.offsetHeight-view.offsetHeight);if(!rolling&&!back.moving)set(clamp(y,0,max))},set=n=>{y=n;inner.style.transform=`translateY(${-n}px)`},back=glide(0,n=>css(inner,'transform',`translateY(${n3(-n)}px)`),.1),grab=()=>{if(back.moving){y=back.x;back.stop()}},go=(n,v)=>{const x=back.moving?back.x:y;back.hold(x,v??back.v);y=n;back.to(n,'Bounce')};new ResizeObserver(size).observe(inner);new ResizeObserver(size).observe(view);
-  const roll=dt=>{if(!rolling)return false;const d=Math.pow(.998,dt*1000);y+=v*(d-1)/(Math.log(.998)*1000);v*=d;if(y<0||y>max){rolling=false;go(clamp(y,0,max),v);return false}set(y);if(Math.abs(v)<20){rolling=false;return false}};let raw=0;
+function Scroller(view,inner){let y=0,v=0,max=0,rolling=false,cold=false;const size=()=>{max=Math.max(0,inner.offsetHeight-view.offsetHeight);if(!rolling&&!back.moving)set(clamp(y,0,max))},set=n=>{y=n;inner.style.transform=`translateY(${-n}px)`},back=glide(0,n=>css(inner,'transform',`translateY(${n3(-n)}px)`),.1),grab=()=>{if(back.moving){y=back.x;back.stop()}},go=(n,v,name='Bounce')=>{const x=back.moving?back.x:y;back.hold(x,v??back.v);y=n;back.to(n,name)};new ResizeObserver(size).observe(inner);new ResizeObserver(size).observe(view);
+  const roll=dt=>{if(!rolling)return false;const d=Math.pow(.998,dt*1000);y+=v*(d-1)/(Math.log(.998)*1000);v*=d;if(y<0||y>max){rolling=false;go(clamp(y,0,max),v);return false}set(y);if(Math.abs(v)<20){rolling=false;return false}};let raw=0;cast?.add({freeze(){if(live.delete(roll))cold=true},thaw(){if(cold){cold=false;run(roll)}}});
   return{get y(){return back.moving?back.x:y},get max(){return max},
     /* Returns true when the touch only stopped a fast page. */
     hold(){const fast=(rolling&&Math.abs(v)>300)||(back.moving&&Math.abs(back.v)>300);rolling=false;grab();return fast},
@@ -283,7 +296,7 @@ function Scroller(view,inner){let y=0,v=0,max=0,rolling=false;const size=()=>{ma
     end(vel){v=-vel;if(y<0||y>max)go(clamp(y,0,max),v);else if(Math.abs(v)>20){rolling=true;run(roll)}},
     /* A wheel adds to where the page is already going. */
     by(d){const goal=clamp((back.moving?back.target:y)+d,0,max);rolling=false;go(goal,back.moving?null:0)},
-    to(n){rolling=false;go(clamp(n,0,max),0)}}}
+    to(n,name){rolling=false;go(clamp(n,0,max),0,name)}}}
 
-window.Syro={D,T,Edge,Spring,Scene,css,n3,h,s,icon,pan,press,surface,squircle,smoothPath,strokes,Round,BottomRow,Menu,Scroller,navRow,SwitchRow,WakeCard,MeterCard,FactorsCard,MoodCard,Chart,MoodChart,RoutineCard,searchBox,clamp,lerp,smooth,rubber};
+window.Syro={D,T,Edge,Spring,Scene,css,n3,h,s,icon,pan,press,surface,squircle,smoothPath,strokes,playFilm,gather,Round,BottomRow,Menu,Scroller,navRow,SwitchRow,WakeCard,MeterCard,FactorsCard,MoodCard,Chart,MoodChart,RoutineCard,searchBox,clamp,lerp,smooth,rubber};
 })();

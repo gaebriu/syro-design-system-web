@@ -146,8 +146,18 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .flat .edge::before{content:"";position:absolute;inset:0;opacity:calc(1 - var(--tex,1));background:linear-gradient(to var(--to),rgba(1,1,1,0),rgba(1,1,1,.32) 28%,rgba(1,1,1,.68) 50%,#010101 85%)}
 
 /* The demo */
-.live{margin:39px -24px 0}
-.stage{position:relative;height:clamp(440px,78svh,720px);overflow:hidden;overflow:clip;background:var(--Background);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-size:15px;line-height:1.252;border-block:2px solid var(--line)}
+.live{display:flex;flex-direction:column;margin:39px -24px 0}
+/* Before the demo for a keyboard, under it for the eye. Play starts over the middle of the picture. */
+.ctl{order:1;position:relative;z-index:5;height:72px;margin-top:15px;scroll-margin-bottom:calc(24px + var(--safe))}
+.ctl>.hit{position:absolute;left:50%;top:0;margin-left:-36px}
+/* The finger that shows the gestures: Cyclo's light, with a spot where it touches */
+.tip{position:absolute;left:-120px;top:-120px;width:240px;height:240px;z-index:7;opacity:0;pointer-events:none;background:radial-gradient(circle closest-side,rgba(252,252,254,.09),rgba(252,252,254,.0315) 45%,rgba(252,252,254,0))}
+.tip::after{content:"";position:absolute;inset:98px;border-radius:50%;background:rgba(252,252,254,.28)}
+.full{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;padding-bottom:calc(24px + var(--safe));background:var(--Background);touch-action:none}
+.full>.stage{flex:1 1 0;height:auto!important;min-height:0;border:0;touch-action:none}
+.full>.ctl{display:flex;justify-content:center;gap:12px;flex:none}
+.full>.ctl>.hit{position:relative;left:0;margin:0}
+.stage{position:relative;height:clamp(440px,78svh,720px);overflow:hidden;overflow:clip;background:var(--Background);touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;cursor:grab;font-size:15px;line-height:1.252;border-block:2px solid var(--line)}
 .stage:active{cursor:grabbing}
 .stage button,.stage .meter{cursor:pointer}
 .world,.page{position:absolute;inset:0}
@@ -215,7 +225,7 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .nav-hit{display:block;width:100%;border-radius:15px;text-decoration:none}
 .nav{display:flex;align-items:center;gap:15px;min-height:54px;padding:12px 15px;border-radius:15px}
 .disc{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;flex:none}
-.switches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:9px 15px;padding:15px 24px 0;font-size:.9375rem;line-height:1.252}
+.switches{order:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:9px 15px;padding:15px 24px 0;font-size:.9375rem;line-height:1.252}
 .toggle{min-height:49px}
 .switch{position:relative;flex:none;width:38px;height:23px;border-radius:15px;background:color-mix(in oklab,var(--Accent) var(--on,0%),var(--line))}
 .knob{position:absolute;left:4px;top:4px;width:15px;height:15px;border-radius:15px;background:var(--TextPrimary)}
@@ -276,7 +286,7 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .search{display:flex;align-items:center;min-height:54px;padding-block:0}
 
 /* On an upright tablet the whole demo fits above the site's own row */
-@media(min-width:720px) and (orientation:portrait){.stage{height:clamp(440px,calc(100svh - 394px),852px)}}
+@media(min-width:720px) and (orientation:portrait){.stage{height:clamp(440px,calc(100svh - 481px),852px)}}
 /* On its side there is no room for both rows, so the demo's starts below the screen */
 @media(min-width:720px) and (orientation:landscape){.stage{height:clamp(440px,calc(100svh - 100px),852px)}}
 
@@ -318,7 +328,7 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .desk h2{font-size:2rem}.desk .hero>h2{font-size:1.0625rem}.desk .panel>p{font-size:1.1875rem;line-height:1.5}.desk .panel p.sub,.desk .facts{font-size:1.0625rem}.desk .panel>.note,.desk .points p.sub{font-size:.9375rem}.desk .quote{font-size:2.4375rem;line-height:1.18}
 /* One column: the demo's row has to be in the first view */
 .desk:not(.split) .stage{height:clamp(400px,calc(100svh - 385px),852px)}
-.split .stage{height:clamp(400px,calc(100svh - 185px),852px)}
+.split .stage{height:clamp(400px,calc(100svh - 272px),852px)}
 .desk .panels:not(.moving){z-index:0}
 /* Sections change height while they slide. Without this the browser holds on to the footer and scrolls by itself. */
 html{overflow-anchor:none}

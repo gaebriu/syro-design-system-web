@@ -24,9 +24,12 @@ document.body.append(cover,top,low,scrim,row,pop);
 let open=false,shown=false,cur=0,pw=243,wide=false,desk=false,away=false,W=1,H=1;
 /* The whole frame is one drawing: Contents rising, the sections beside each other and the row that answers to both. */
 const scene=new Scene(draw,()=>{if(wide)marker(clamp(px.x,0,names.length-1),ctx.reduced)},()=>wide&&px.moving),
-  cx=scene.spring(0,.0006),px=scene.spring(0,.0006),hide=scene.spring(0),veil=scene.spring(0);
-function draw(){const R=ctx.reduced;sections(px.x,R);if(desk)return;
-  const y=cx.x,t=clamp(y,0,1);css(main,'transform',R?'none':`translateY(${n3(-y*H)}px)`);css(cover,'transform',R?'none':`translateY(${n3((1-y)*H)}px)`);css(cover,'opacity',n3(R?t:1));css(cover,'visibility',y>.001?'':'hidden');css(main,'visibility',y<.999?'':'hidden');low.fade(1-clamp(veil.x,0,1));
+  cx=scene.spring(0,.0006),px=scene.spring(0,.0006),hide=scene.spring(0),veil=scene.spring(0),up=scene.spring(0,.0006);let sheet=null;
+function draw(){const R=ctx.reduced;sections(px.x,R);
+  const y=desk?0:cx.x,t=clamp(y,0,1),z=up.x,m=Math.max(y,z);css(main,'transform',R||Math.abs(m)<.0001?'none':`translateY(${n3(-m*H)}px)`);css(main,'visibility',m<.999?'':'hidden');
+  if(sheet){css(sheet,'transform',R?'none':`translateY(${n3((1-z)*H)}px)`);css(sheet,'opacity',n3(R?clamp(z,0,1):1));css(sheet,'visibility',z>.001?'':'hidden');sheet.draw(clamp(z,0,1))}
+  if(desk)return;
+  css(cover,'transform',R?'none':`translateY(${n3((1-y)*H)}px)`);css(cover,'opacity',n3(R?t:1));css(cover,'visibility',y>.001?'':'hidden');low.fade(1-clamp(veil.x,0,1));
   let c=t,blink=1;if(R){blink=Math.abs(2*c-1);c=c<.5?0:1}mark.set(c);
   const rw=84+pw,lx=lerp(-(rw/2-36),0,c),right=lerp(rw/2,36,c),w=clamp(right-lx-48,0,pw),f=1-w/pw,sq=clamp(w/72,0,1),a=(1-clamp(hide.x,0,1))*blink,d=(pw-Math.max(w,72))/2,fa=n3((1-smooth(f,.1,.5))*a);
   css(lead,'transform',`translate(-50%,0) translateX(${n3(lx)}px)`);lead.fade(a);css(pill,'transform',`translate(-50%,0) translateX(${n3((lx+48+right)/2)}px) scale(${n3(sq)})`);pill.fade(Math.min(1,sq*4)*a);css(pill,'visibility',sq*blink>.01?'':'hidden');
@@ -34,7 +37,9 @@ function draw(){const R=ctx.reduced;sections(px.x,R);if(desk)return;
   pill.pinch(d);css(chip.firstChild,'transform',`translateX(${n3(d)}px)`);css(chip.lastChild,'transform',`translateX(${n3(-d)}px)`);if(wide){css(strip,'transform',`translateX(${n3(d)}px)`);css(strip,'opacity',fa)}else css(pick,'opacity',fa);
   if(wide)return;const p=clamp(px.x,0,names.length-1);[...chip.firstChild.children].forEach((e,i)=>{const d=i-p;css(e,'opacity',n3(clamp(1-Math.abs(d)*2,0,1)));css(e,'transform',R?'none':`translateX(${n3(d*48)}px)`)})}
 function marker(p,R){const i=Math.min(Math.floor(p),names.length-2),t=p-i,A=tabs[i],B=tabs[i+1],W=lerp(A.offsetWidth,B.offsetWidth,t),X=lerp(A.offsetLeft,B.offsetLeft,t),b=R?0:Math.sin(Math.PI*t);dot.style.width=W+'px';dot.style.transform=`translateX(${X}px) scale(${1+.22*b*72/W},${1-.08*b})`;tabs.forEach((e,k)=>e.style.setProperty('--on',clamp(1-Math.abs(p-k),0,1)))}
-function contents(c){if(shown)toggle(false);open=c===1;lead.setAttribute('aria-expanded',open);lead.setAttribute('aria-label',open?'Close':'Contents');main.inert=open;cover.inert=!open;pill.inert=open;doc.classList.toggle('locked',open);if(open)cover.scrollTop=0;cx.to(c,ctx.reduced?'Gentle':'Sheet');see()}
+function contents(c){if(shown)toggle(false);open=c===1;if(open)document.dispatchEvent(new Event('covered'));lead.setAttribute('aria-expanded',open);lead.setAttribute('aria-label',open?'Close':'Contents');main.inert=open;cover.inert=!open;pill.inert=open;doc.classList.toggle('locked',open);if(open)cover.scrollTop=0;cx.to(c,ctx.reduced?'Gentle':'Sheet');see()}
+/* A demo in full screen rises the same way, over the row. */
+window.Syro.sheet=(el,on,done)=>{if(shown)toggle(false);sheet=el;main.inert=row.inert=on;el.inert=!on;doc.classList.toggle('locked',on);up.to(on?1:0,ctx.reduced?'Gentle':'Sheet',null,done)};
 function toggle(v){shown=v;pick.setAttribute('aria-expanded',v);scrim.style.display=v?'block':'';if(v){const r=pill.getBoundingClientRect();pop.style.left=r.left+'px';pop.open();pop.btns[cur].focus({preventScroll:true})}else{if(pop.contains(document.activeElement))pick.focus({preventScroll:true});pop.close()}}
 scrim.addEventListener('click',()=>toggle(false));
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(shown)toggle(false);else if(open)contents(0)}if(shown&&/ArrowUp|ArrowDown/.test(e.key)){e.preventDefault();const b=pop.btns,i=b.indexOf(document.activeElement);b[clamp(i+(e.key==='ArrowDown'?1:-1),0,b.length-1)].focus()}});
@@ -68,12 +73,12 @@ addEventListener('hashchange',()=>{const i=panels.findIndex(p=>'#'+p.id===locati
 
 /* Clear View over the browser's own scroll. Touch events keep coming while it scrolls; pointer events don't. */
 let t0=null,gone=false;const show=()=>{gone=false;see()};
-addEventListener('touchstart',e=>{if(e.touches.length===1&&!e.target.closest('[data-stage]'))t0=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});
+addEventListener('touchstart',e=>{if(e.touches.length===1&&!e.target.closest('.full'))t0=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});
 addEventListener('touchmove',e=>{if(!t0||gone)return;const x=Math.abs(e.touches[0].clientX-t0[0]),y=Math.abs(e.touches[0].clientY-t0[1]);if(y>8&&y>x){gone=true;hide.to(1,'ContentOut')}},{passive:true});
 ['touchend','touchcancel'].forEach(n=>addEventListener(n,e=>{if(!e.touches.length){t0=null;if(gone)show()}},{passive:true}));
 /* The site's row steps aside while a demo's own row is in the same place. The browser says when that happens, so nothing
    has to be measured while the page scrolls. */
-const demos=[...document.querySelectorAll('[data-stage] .hit')],around=new Set();let band=null;
+const demos=[...document.querySelectorAll('.live .hit')],around=new Set();let band=null;
 function watch(){if(band)band.disconnect();around.clear();if(desk)return see();const r=row.getBoundingClientRect();band=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?around.add(e.target):around.delete(e.target));see()},{rootMargin:`${-Math.max(0,Math.round(r.top-12))}px 0px ${-Math.max(0,Math.round(innerHeight-r.bottom-12))}px 0px`});demos.forEach(e=>band.observe(e))}
 function see(){if(desk)return;away=!open&&!row.contains(document.activeElement)&&around.size>0;row.classList.toggle('away',away);const x=away?1:0,k=away?'ContentOut':'VeilOut';if(veil.target!==x)veil.to(x,k);if(!gone&&hide.target!==x)hide.to(x,k)}
 /* On a computer the title starts high, so the top band only comes down once something is passing under it. */
