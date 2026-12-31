@@ -45,7 +45,7 @@ p+p{margin-top:12px}
 .panel .quote{max-width:none}
 .hero>.sub{margin-top:24px}
 .try{display:none;margin-top:15px;border-radius:15px}
-.js #overview .try,.split .try{display:inline-block}
+.js .try{display:inline-block}
 .try>span{display:flex;align-items:center;gap:6px;min-height:48px;padding:0 18px;font-size:1rem;font-weight:700}
 /* Whatever is left on the last line gets filled. */
 .points{list-style:none;display:flex;flex-wrap:wrap;gap:15px;margin-top:24px}
@@ -280,6 +280,10 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .site-menu .ico{visibility:hidden}
 .site-menu [aria-current] .ico{visibility:visible}
 .contents{position:fixed;inset:0;z-index:10;overflow-y:auto;background:var(--Background);overscroll-behavior:contain;scrollbar-width:none}
+/* At the top a finger going down is a pull, and the browser keeps the other way. While it moves, it's all the finger's. */
+.contents{touch-action:pan-y pinch-zoom}
+.contents.topped{touch-action:pan-down pinch-zoom}
+.contents.moving{touch-action:none}
 .contents-in{max-width:720px;margin:0 auto;padding:87px 24px 168px}
 .contents h2{margin:0}
 .contents h3{margin:39px 0 3px;color:var(--TextSecondary);font-weight:500}
@@ -331,8 +335,11 @@ footer{margin:87px auto 0;max-width:720px;color:var(--TextSecondary);font-size:.
 .desk .tab-text{height:42px;border-radius:9px}
 .desk .tab-text .tab-skin{padding:0 18px;border-radius:9px}
 .desk .tab-text:hover .tab-skin{color:var(--TextPrimary)}
-.desk .site-row,.desk .site-menu,.desk .contents,.desk .edge.bottom.fixed,.desk .scrim{display:none}
-.desk .edge.top.fixed{height:87px}
+.desk .site-row,.desk .site-menu,.desk .contents,.desk .scrim{display:none}
+.desk .edge.fixed{height:87px}
+/* What a key brings into view stops short of the bands. */
+.desk{scroll-padding-block:87px}
+.tabs-slot.away{pointer-events:none}
 .desk footer{margin-inline:0}
 .split .beside{display:block;position:sticky;top:39px;z-index:13}
 .split .beside .live{margin:0 2px}

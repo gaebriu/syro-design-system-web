@@ -82,7 +82,7 @@ function demo(root){const cast=gather(new Set);
   function*fall(){if(ctx.reduced)yield*tap(row.lead,()=>cover(0));else{touch(W/2,H*.2);yield 320;slide(0,H*.45);cx.to(.55,STROKE);yield 700;slide(0,-H*.25);cx.to(.8,STROKE);yield 560;slide(0,H*.35);cx.to(.45,STROKE);yield 360;off();cover(0)}yield 1000}
   function*clean(){if(open){cover(0);yield 600}}
   function*tour(){yield*clean();if(page){go(0);yield 600}if(now().y>1&&!ctx.reduced){now().to(0);yield 600}for(yield 300;;yield 900){yield*drag(1);yield*drag(-1);yield*swipe();yield*rise();yield*fall();yield*swipe()}}
-  const moves={*settings(){if(open)yield*fall();else yield*rise()},*page(){yield*clean();yield*swipe()},*drag(){yield*clean();const sc=now();yield*drag(sc.y>sc.max/2?-1:1)}};
+  const moves={*settings(){if(open&&!big)yield*fall();else{yield*clean();yield*rise()}},*page(){yield*clean();yield*swipe()},*drag(){yield*clean();const sc=now();yield*drag(sc.y>sc.max/2?-1:1)}};
   const rest=ms=>{left=ms;since=performance.now();timer=setTimeout(step,ms)},step=()=>{const n=it.next();if(n.done){it=null;show('yours')}else rest(n.value)};
   const freeze=()=>cast.forEach(e=>e.freeze()),thaw=()=>cast.forEach(e=>e.thaw());
   function play(own){if(own||!it){yours();it=own||tour();show('auto');step()}else{show('auto');thaw();rest(left)}}
@@ -92,21 +92,23 @@ function demo(root){const cast=gather(new Set);
 
   /* Play waits over the picture. The first time it's used it goes under it, and stays there as pause and play. */
   const face=playFilm(),faceBig=playFilm(),shutIcon=corners(),growIcon=corners(),squeeze=(i,p)=>css(i,'transform',`scale(${n3(1-.14*p)})`),turn=()=>mode==='auto'?pause():play();
-  const start=Round(site,{label:'',icon:face,press:squeeze,click:()=>{if(mode!=='auto')ctl.scrollIntoView({block:'nearest',behavior:site.reduced?'auto':'smooth'});turn()}}),startBig=Round(site,{label:'',icon:faceBig,press:squeeze,click:turn}),
+  const start=Round(site,{label:'',icon:face,press:squeeze,click:()=>{if(mode!=='auto'&&!document.documentElement.classList.contains('split'))ctl.scrollIntoView({block:'nearest',behavior:site.reduced?'auto':'smooth'});turn()}}),startBig=Round(site,{label:'',icon:faceBig,press:squeeze,click:turn}),
     grow=Round(site,{label:'Open full screen',icon:growIcon,press:squeeze,click:()=>enlarge()}),shut=Round(site,{label:'Close full screen',icon:shutIcon,press:squeeze,click:()=>history.state?.full?history.back():shrink()}),ctl=h('div','ctl',[start,grow]);
   let far=0;const deck=new Scene(()=>{const R=site.reduced,on=clamp(run.x,0,1);let d=dock.x,a=1;if(R){a=Math.abs(2*d-1);d=d<.5?0:1}css(start,'transform',`translate(${n3(-42*d)}px,${n3((d-1)*far)}px)`);css(grow,'transform',`translateX(${n3(42*d)}px)`);start.fade(a);grow.fade(a);[face,faceBig].forEach(f=>f.set(R?Math.round(on):on))}),dock=deck.spring(0),run=deck.spring(0);
   function show(m){mode=m;const on=m==='auto';if(m!=='still'||!fresh){fresh=false;if(dock.target!==1)dock.to(1,site.reduced?'Gentle':'SheetOpen')}run.to(on?1:0,'Gentle');[start,startBig].forEach(b=>b.setAttribute('aria-label',on?'Pause the demo':'Play the demo'))}
 
   /* Full screen is the same demo, moved to a layer of its own that rises over the page. A copy keeps its place. */
-  const deep=h('div','full',h('div','ctl',[startBig,shut]),{role:'dialog','aria-modal':'true','aria-label':'Bottom bar demo'}),away=()=>stage.parentNode===deep;deep.draw=z=>shutIcon.set(site.reduced?1:z);deep.inert=true;deep.style.visibility='hidden';document.body.append(deep);let big=false,copy=null;
+  const deep=h('div','full',h('div','ctl',[startBig,shut]),{role:'dialog','aria-modal':'true','aria-label':'Bottom bar demo'}),away=()=>stage.parentNode===deep;deep.draw=z=>shutIcon.set(site.reduced?1:z);deep.inert=true;deep.style.visibility='hidden';document.body.append(deep);let big=false,copy=null,back=grow,next=null;
+  /* A finger or a key that gets there before the gesture starts has it from then on. */
+  ['pointerdown','keydown'].forEach(n=>deep.addEventListener(n,()=>{next=null},true));
   const picture=()=>{const c=stage.cloneNode(true);c.inert=true;c.removeAttribute('data-stage');c.querySelector('.tip').remove();return c},wheel=e=>{if(e.ctrlKey)return;e.preventDefault();yours();now().by(e.deltaY*(e.deltaMode?30:1))};
   const fit=()=>{W=stage.offsetWidth;H=stage.offsetHeight;state.width=W;scene.refresh();if(!away()){
     /* In the middle of the picture, or a little higher if the site's own row would be over it when the page opens. */
     const top=stage.getBoundingClientRect().top+scrollY,bar=document.querySelector('.site-row')?.getBoundingClientRect().top||0,free=bar-51-top;far=H+51-(free>=60?Math.min(H/2,free):H/2);deck.refresh()}},reach=v=>[feed,saved,sett].forEach(p=>{if(v)p.tabIndex=0;else p.removeAttribute('tabindex')});
   /* What is still hidden can't take focus, so it waits for the drawing that shows it. */
   const land=b=>Promise.resolve().then(()=>b.focus({preventScroll:true}));
-  function enlarge(){if(big)return;big=true;if(!away()){clearTimeout(timer);freeze();copy=picture();stage.replaceWith(copy);deep.prepend(stage);fit();stage.addEventListener('wheel',wheel,{passive:false});reach(true)}yours();/* Going back only closes it. The page stays where it was read. */history.scrollRestoration='manual';history.pushState({full:true},'');window.Syro.sheet(deep,true);land(shut)}
-  function shrink(){if(!big)return;big=false;yours();now().hold();window.Syro.sheet(deep,false,()=>{copy.replaceWith(stage);copy=null;stage.removeEventListener('wheel',wheel);reach(false);fit()});land(grow);
+  function enlarge(by=grow,then){if(big)return;big=true;back=by;next=then;if(!away()){clearTimeout(timer);freeze();copy=picture();stage.replaceWith(copy);deep.prepend(stage);fit();stage.addEventListener('wheel',wheel,{passive:false});reach(true)}yours();/* Going back only closes it. The page stays where it was read. */history.scrollRestoration='manual';history.pushState({full:true},'');window.Syro.sheet(deep,true,()=>next&&next());land(shut)}
+  function shrink(){if(!big)return;big=false;yours();now().hold();window.Syro.sheet(deep,false,()=>{copy.replaceWith(stage);copy=null;stage.removeEventListener('wheel',wheel);reach(false);fit()});land(back);
     /* The copy shows the demo as it will be, at the size it goes back to. */
     Promise.resolve().then(()=>{if(big||!copy)return;W=copy.offsetWidth;H=copy.offsetHeight;state.width=W;const c=scene.settled(picture);copy.replaceWith(c);copy=c;fit()})}
   addEventListener('popstate',()=>{if(big){shrink();setTimeout(()=>{if(!big)history.scrollRestoration='auto'})}});deep.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented)shut.click()});
@@ -117,8 +119,9 @@ function demo(root){const cast=gather(new Set);
   document.addEventListener('covered',pause);
 
   let what='',from=0,base=0,caught=false,mouse=false;
-  /* The buttons in the text show one gesture here. */
-  document.querySelectorAll('.try').forEach(b=>{const k=h('span','',[glyph('Play'),b.textContent]);b.textContent='';b.append(surface(k,{r:15},ctx));press(b,k,ctx,{click:()=>{const o=new IntersectionObserver(([e])=>{if(e.isIntersecting){o.disconnect();play(moves[b.dataset.play]())}},{threshold:.5});o.observe(stage);stage.scrollIntoView({block:'nearest',behavior:ctx.reduced?'auto':'smooth'})}})});
+  /* The buttons in the text show one gesture. Beside the text it plays where it is. Anywhere else the page would have to leave
+     the line you were reading, so the demo rises over it, and closing it takes you back there. */
+  document.querySelectorAll('.try').forEach(b=>{const k=h('span','',[glyph('Play'),b.textContent]);b.textContent='';b.append(surface(k,{r:15},ctx));press(b,k,ctx,{click:()=>{const go=()=>play(moves[b.dataset.play]());if(document.documentElement.classList.contains('split'))go();else enlarge(b,go)}})});
   /* One finger, one direction. Sideways moves the pages; up and down scrolls, or pulls Settings back down from its top.
      Inside the text a finger going up or down belongs to the page, so only a mouse can do that here. */
   pan(stage,{x:12,get y(){return big||mouse?8:0},ignore:e=>!e.isTrusted,
